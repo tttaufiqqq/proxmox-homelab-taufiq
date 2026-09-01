@@ -411,3 +411,76 @@ resource "proxmox_virtual_environment_vm" "linux_mini_io" {
     firewall = true
   }
 }
+
+resource "proxmox_virtual_environment_container" "linux_pihole" {
+  # Replaces dnsmasq as the homelab's DNS server — see
+  # docs/02-dns/dns-setup.md for the migration. Lives in the Management
+  # VLAN (10) alongside Proxmox itself, since it's the same category of
+  # core infra and that VLAN has no outbound restrictions (needed for
+  # gravity/blocklist updates). Reached over Tailscale, same as dnsmasq
+  # was — VLAN placement doesn't gate that path.
+  node_name     = var.proxmox_node
+  vm_id         = 120
+  unprivileged  = true
+  started       = true
+  start_on_boot = true
+
+  cpu {
+    cores = 1
+  }
+
+  memory {
+    dedicated = 1024
+    swap      = 512
+  }
+
+  disk {
+    datastore_id = "local"
+    size         = 8
+  }
+
+  network_interface {
+    name     = "eth0"
+    bridge   = "vmbr0"
+    vlan_id  = 10
+    firewall = true
+  }
+
+  initialization {
+    hostname = "linux-pihole"
+
+    dns {
+      servers = ["8.8.8.8"]
+    }
+
+    ip_config {
+      ipv4 {
+        address = "dhcp"
+      }
+    }
+  }
+
+  console {
+    enabled   = true
+    tty_count = 2
+    type      = "tty"
+  }
+
+  features {
+    nesting = true
+  }
+
+  operating_system {
+    template_file_id = "local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
+    type              = "ubuntu"
+  }
+
+  lifecycle {
+    ignore_changes = [operating_system]
+  }
+
+  timeout_clone  = 1800
+  timeout_create = 1800
+  timeout_delete = 60
+  timeout_update = 1800
+}

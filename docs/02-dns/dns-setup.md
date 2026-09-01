@@ -24,6 +24,7 @@
 14. [SSH Alias Coverage — 24 July 2026](#14-ssh-alias-coverage--24-july-2026)
 15. [Coverage Audit — 26 July 2026 (Stage 6)](#15-coverage-audit--26-july-2026-stage-6-observability)
 16. [SSH Config Hardened to Static IPs — 28 July 2026](#16-ssh-config-hardened-to-static-ips--28-july-2026)
+17. [Migrated to Pi-hole — 1 September 2026](#17-migrated-to-pi-hole--1-september-2026)
 
 ---
 
@@ -1444,10 +1445,186 @@ not part of this git repo.
 
 ---
 
+## 17. Migrated to Pi-hole — 1 September 2026
+
+### What I Built
+
+Replaced dnsmasq entirely with Pi-hole as the homelab's DNS server:
+
+- **CT 120 (`linux-pihole`)** — new LXC, provisioned via Terraform
+  (`infrastructure/terraform/homelab-infra.tf`), Management VLAN (10), static
+  IP `10.0.10.10`, Tailscale IP `100.84.5.78`.
+- **Pi-hole v6.4.3** installed unattended, DNS bound only to `tailscale0` +
+  loopback (`dns.interface = "tailscale0"`, `dns.listeningMode = "SINGLE"`
+  in `/etc/pihole/pihole.toml`) — same LAN-invisible posture dnsmasq had.
+- Every `taufiq.lab` record rebuilt from **live fleet state**
+  (`tailscale status` + `qm`/`pct list` on Proxmox), not copied from the old
+  `dnsmasq.conf` — see "What Broke" below for why that mattered.
+- **Tailscale Split DNS switched from domain-restricted to global override**:
+  the tailnet's nameserver now points at Pi-hole (`100.84.5.78`) with
+  "Restrict to domain" off and "Override DNS servers" on. Every
+  Tailscale-connected device now resolves *all* DNS (not just `taufiq.lab`)
+  through Pi-hole, so ad/tracker blocking applies anywhere that device has
+  Tailscale connected — not just on the home network.
+
+  ![Tailscale admin DNS page mid-migration — Pi-hole added as the nameserver, still tagged "Split DNS" while domain-restriction was on](pihole-migration-tailscale-nameserver-split-dns.png)
+  ![Tailscale admin DNS page after the change — Pi-hole moved to Global nameservers with "Override DNS servers" enabled](pihole-migration-tailscale-override-enabled.png)
+- `dnsmasq` stopped and disabled on Proxmox (`systemctl disable --now`);
+  `/etc/dnsmasq.conf` left in place, untouched, as a historical reference —
+  not deleted, in case of rollback.
+- Admin credentials for both Pi-hole and OPNsense (needed mid-migration, see
+  below) now live in Vault: `secret/pihole` (`admin_password`, `host`) and
+  `secret/opnsense` (`username`, `password`, `host`), same pattern as
+  `secret/proxmox`.
+
+### Why I Built It
+
+Wanted ad/tracker blocking across every device on the tailnet, not just
+internal service DNS. dnsmasq only did the latter — Tailscale Split DNS was
+scoped to `*.taufiq.lab` only, so dnsmasq was never in the path for ad
+domains at all. Pi-hole absorbs dnsmasq's authoritative-DNS job (it's a
+dnsmasq fork under the hood) while adding blocklist filtering, and going
+"global override" on Split DNS means the blocking follows any device with
+Tailscale connected, on any network — not tied to being on the home LAN.
+
+### What Broke, How I Found It, and How I Recovered
+
+**1. The live fleet had drifted hard from what this doc (and the live
+`dnsmasq.conf`) said**
+
+Found while cross-checking `tailscale status` against the existing config
+before migrating anything: `linux-mysql`, `linux-mariadb`, and
+`linux-postgres` had all been rebuilt as CTs (115/116/117) with **new
+Tailscale IPs**, while the stale VM-based versions (104/105/106) sat stopped
+in the old config. A k3s cluster (`linux-k3s`, `-2`, `-3`) and
+`linux-observability` existed live but weren't reflected in this doc's own
+listing. Recovered by treating `tailscale status` + `qm`/`pct list` as the
+only source of truth for the new record set, same audit method as §12/§12b,
+rather than porting the old config forward. Also deliberately **dropped**
+records for anything stopped or off the tailnet entirely: `app-server`/
+`linux-app-server`, `linux-sql-server`, `spring-boot-app`, `linux-oracle-db`,
+`linux-mongodb` (all stopped VMs/CTs), and `kali` (no longer joined to the
+tailnet at all).
+
+**2. New CT got no IP on the Management VLAN**
+
+Broke: `linux-pihole` (CT 120, VLAN 10) came up with no IPv4 address at all
+— `ip a` showed only a link-local `fe80::` address, `systemd-networkd`
+stuck in "configuring" waiting on a DHCP lease that never arrived.
+
+Found it: OPNsense's Kea DHCP only has subnets configured for VLANs
+20/30/40/50/60/70/80 — Management (VLAN 10) was never given a Kea subnet at
+all, since it's meant to be static-only (Proxmox's own management interface,
+`10.0.10.2`, is static too, not DHCP-leased). Confirmed directly in the Kea
+DHCPv4 reservation UI — its subnet dropdown listed only `.20` through `.80`,
+no `.10`.
+
+Recovered: set a static IP directly on the container (`pct set 120 --net0
+...,ip=10.0.10.10/24,gw=10.0.10.1`, matching `eth0.network` inside the CT),
+the same way Proxmox's own VLAN 10 interface is configured — no DHCP
+reservation needed for this VLAN.
+
+![OPNsense's Kea DHCPv4 reservation subnet dropdown — only VLANs 20 through 80 are listed, no 10.0.10.0/24](pihole-migration-vlan10-no-kea-subnet.png)
+
+**3. `tailscaled` wouldn't start inside the new CT**
+
+Broke: `tailscale up` failed with "failed to connect to local tailscaled;
+it doesn't appear to be running." `systemctl status tailscaled` showed it
+crash-looping.
+
+Found it: `/dev/net/tun` didn't exist inside the unprivileged LXC —
+Terraform's `features { nesting = true }` alone doesn't grant tun/tap device
+access. `linux-observability` (CT 114) already carries the fix for this in
+its raw `pct` config, just never expressed in the Terraform resource itself.
+
+Recovered: appended the same two lines `linux-observability` already has to
+`/etc/pve/lxc/120.conf` directly (`lxc.cgroup2.devices.allow: c 10:200 rwm`
+and `lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file`),
+`pct reboot 120`. `/dev/net/tun` appeared and `tailscaled` started cleanly.
+
+**4. Pi-hole v6's local DNS records don't live where every guide says**
+
+Broke: wrote `/etc/pihole/hosts/custom.list` (the classic Pi-hole local-DNS
+file) with every record, restarted FTL — every `taufiq.lab` lookup still
+came back `NXDOMAIN`, forwarded all the way to the real root servers.
+
+Found it: Pi-hole v6 moved almost all config into a single
+`/etc/pihole/pihole.toml`, including local DNS records
+(`dns.hosts = [...]`) — `custom.list` is a vestige of the old (v5) config
+format and FTL v6 doesn't read it at all, silently.
+
+Recovered: set every record via `pihole-FTL --config dns.hosts '[...]'`
+instead (a JSON array of `"IP hostname [alias ...]"` strings), which writes
+correctly into `pihole.toml`. Confirmed via `dig @127.0.0.1` immediately
+after, and later visible/editable directly in the web UI under
+**Settings → Local DNS Records** — no more SSH + hand-editing a config file
+needed for future additions.
+
+![Pi-hole's Local DNS Settings page listing every migrated record, editable directly in the UI](pihole-migration-local-dns-records.png)
+
+**5. OPNsense credentials/API access didn't exist anywhere accessible**
+
+Needed a one-time login to OPNsense's GUI to check Kea DHCP (see #2) — no
+`secret/opnsense` existed in Vault yet, and OPNsense's REST API requires a
+separately-generated key/secret pair, not the GUI login password, so
+API automation wasn't an option either. Recovered: got the credential
+directly, stored it in Vault (see "What I Built"), reached the GUI the same
+way §18's network segmentation write-up already documented — SSH tunnel
+through Proxmox (`ssh -L 8443:10.0.10.1:443 proxmox`), since OPNsense isn't
+on the tailnet and its GUI only listens on the Management VLAN.
+
+**Not a bug, worth recording:** `linux-vault`'s (and presumably every other
+Linux VM/CT's) own Tailscale client has `CorpDNS: false` — it never applied
+Tailscale-pushed DNS to its own OS resolver, Proxmox's cloud-init-injected
+`/etc/resolv.conf` (pointed straight at `8.8.8.8`) stays in place regardless
+of Split DNS settings. This isn't new — it was true under dnsmasq too, which
+is exactly why §16 hardened SSH config to static IPs instead of relying on
+DNS, and why every coverage audit (§12/§12b/§15) always verified resolution
+from Proxmox and a client (`msi-laptop`), never from inside a VM/CT's own
+shell. Ad-blocking and internal name resolution both still work correctly
+everywhere that matters (any device whose own DNS client honors Tailscale's
+push) — this is a pre-existing fleet characteristic, not a migration gap.
+
+### Where Things Stand
+
+Every currently-running service resolves under `taufiq.lab` via Pi-hole,
+verified with `Resolve-DnsName -Server 100.84.5.78` from `msi-laptop`:
+
+| Hostname | Tailscale IP |
+|---|---|
+| proxmox.taufiq.lab | 100.97.8.93 |
+| linux-pihole.taufiq.lab / pihole.taufiq.lab | 100.84.5.78 |
+| linux-mysql.taufiq.lab / mysql.taufiq.lab | 100.78.80.42 |
+| linux-mysql-2.taufiq.lab / mysql2.taufiq.lab | 100.123.221.89 |
+| linux-mariadb.taufiq.lab / mariadb.taufiq.lab | 100.112.107.1 |
+| linux-mariadb-2.taufiq.lab / mariadb2.taufiq.lab | 100.97.35.29 |
+| linux-postgres.taufiq.lab / postgres.taufiq.lab | 100.72.187.124 |
+| linux-vault.taufiq.lab / vault.taufiq.lab | 100.112.41.113 |
+| linux-gh-runner.taufiq.lab / gh-runner.taufiq.lab | 100.72.6.40 |
+| linux-mini-io.taufiq.lab / minio.taufiq.lab | 100.73.172.85 |
+| linux-observability.taufiq.lab / observability.taufiq.lab | 100.77.185.81 |
+| linux-k3s.taufiq.lab / k3s.taufiq.lab | 100.109.241.125 |
+| linux-k3s-2.taufiq.lab / k3s2.taufiq.lab | 100.96.7.52 |
+| linux-k3s-3.taufiq.lab / k3s3.taufiq.lab | 100.121.97.61 |
+| ansible.taufiq.lab | 100.112.163.39 |
+
+External resolution and ad-blocking both confirmed working end-to-end from
+`msi-laptop` (`google.com` resolves normally, `doubleclick.net` returns
+`0.0.0.0`) with no explicit DNS server set — i.e. via the actual
+Tailscale-pushed path every device now uses, not just a direct query to
+Pi-hole. `dnsmasq` is stopped and disabled but not removed.
+
+![Pi-hole dashboard shortly after cutover — doubleclick.net and speeddials.opera.com already caught and blocked, linux-mysql.taufiq.lab visible in Top Permitted Domains confirming internal resolution works](pihole-migration-dashboard-live.png) SSH config in
+`~/.ssh/config` needed no changes — it was already hardened to static
+Tailscale IPs in §16, independent of whatever runs DNS.
+
+---
+
 *Documentation generated: 2 July 2026*  
 *Last coverage audit: 26 July 2026 — see §15*  
 *SSH alias coverage completed: 24 July 2026 — see §14*  
 *SSH config hardened to static IPs: 28 July 2026 — see §16*  
+*Migrated from dnsmasq to Pi-hole: 1 September 2026 — see §17*  
 *Lab domain: taufiq.lab*  
-*DNS server: dnsmasq on Proxmox (100.97.8.93)*  
+*DNS server: Pi-hole on `linux-pihole` CT 120 (100.84.5.78)*  
 *VPN mesh: Tailscale*
