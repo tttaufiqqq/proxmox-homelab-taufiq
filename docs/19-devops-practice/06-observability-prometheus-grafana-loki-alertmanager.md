@@ -110,7 +110,7 @@ meta-repo instead, alongside the devops practice plan it's a stage of
   failing (100% loss) before even trying an external address.
 
 Fixed with the same two-rule pattern every other active VLAN already uses
-(`docs/18-network-segmentation/network-segmentation-execution.md`):
+(`docs/18-network-segmentation/README.md`):
 
 1. **Internet access, not other VLANs**, Pass, protocol any, source
    `10.0.80.0/24`, destination `10.0.0.0/8` with **Invert Destination**
@@ -150,7 +150,7 @@ Fixed with the same two-rule pattern every other active VLAN already uses
   gap existed for `linux-k3s` too, Stage 5 never added it, fixed both in
   the same pass).
 - Full restart of `dnsmasq` since `reload` doesn't pick up new `address=`
-  lines, per this repo's own `docs/02-dns/dns-setup.md` §12b finding.
+  lines, per this repo's own `docs/02-dns/README.md` §12b finding.
 
 ### 2. `node_exporter`, every live host in the fleet
 

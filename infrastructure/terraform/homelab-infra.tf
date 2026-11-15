@@ -8,7 +8,7 @@
 # adopted via `terraform import`, never created fresh, and were already
 # proven zero-drift once in their old location — these blocks are copied
 # verbatim from there, not rebuilt. Full story:
-# docs/20-homelab-terraform/homelab-terraform-split.md
+# docs/20-homelab-terraform/README.md
 #
 # Do not `terraform destroy` any of these.
 
@@ -414,7 +414,7 @@ resource "proxmox_virtual_environment_vm" "linux_mini_io" {
 
 resource "proxmox_virtual_environment_container" "linux_pihole" {
   # Replaces dnsmasq as the homelab's DNS server — see
-  # docs/02-dns/dns-setup.md for the migration. Lives in the Management
+  # docs/02-dns/README.md for the migration. Lives in the Management
   # VLAN (10) alongside Proxmox itself, since it's the same category of
   # core infra and that VLAN has no outbound restrictions (needed for
   # gravity/blocklist updates). Reached over Tailscale, same as dnsmasq

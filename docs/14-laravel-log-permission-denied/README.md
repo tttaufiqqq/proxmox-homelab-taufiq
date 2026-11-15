@@ -5,7 +5,7 @@
 [`Animal-Shelter-Workshop`](https://github.com/tttaufiqqq/Animal-Shelter-Workshop) broke within the same session —
 booking confirmation (`/bookings/238/confirm`, 500) and the animal-matching modal
 (`/animal-matches`, "Something went wrong"). Same day as the
-[`reporting`/`booking` split](../13-mariadb-reporting-booking-split/mariadb-reporting-booking-split.md),
+[`reporting`/`booking` split](../13-mariadb-reporting-booking-split/README.md),
 so the first assumption was a DB connection regression from that work. It wasn't.
 
 ## Symptom

@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-20
 **Goal:** Right after fixing the
-[log permission bug](../14-laravel-log-permission-denied/laravel-log-permission-denied.md), the
+[log permission bug](../14-laravel-log-permission-denied/README.md), the
 admin backups panel on
 [`Animal-Shelter-Workshop`](https://github.com/tttaufiqqq/Animal-Shelter-Workshop) 500'd too.
 Same server, same afternoon, but this one turned out to be a

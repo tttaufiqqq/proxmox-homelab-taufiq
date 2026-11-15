@@ -1,7 +1,7 @@
 # Vault AppRole — Animal Shelter Workshop App-Server Deploy Secrets
 
 **Date:** 2026-07-20
-**Server:** `linux-vault` (Proxmox CT 110, existing — see `docs/07-vault/vault-setup.md`)
+**Server:** `linux-vault` (Proxmox CT 110, existing — see `docs/07-vault/README.md`)
 **Consumer:** the Ansible control node (WSL, runs from `msi`) that deploys
 `Animal-Shelter-Workshop`'s `app-server`
 **Serves:** [`Animal-Shelter-Workshop`](https://github.com/tttaufiqqq/Animal-Shelter-Workshop)'s
@@ -31,8 +31,8 @@ AppRole instead of this lab's usual static token.
 
 ## Why AppRole, Not a Scoped Static Token (departure from the runner's own precedent)
 
-Every documented Vault consumer in this lab uses a static token (`docs/07-vault/vault-setup.md`).
-`docs/09-github-actions-runner/actions-runner-setup.md` already departs from that once, trading
+Every documented Vault consumer in this lab uses a static token (`docs/07-vault/README.md`).
+`docs/09-github-actions-runner/README.md` already departs from that once, trading
 the root token for a scoped read-only static token plus a daily renewal timer — reasonable there,
 because the consumer is `linux-gh-runner`, a dedicated, hardened LXC CT that exists for exactly one
 purpose.
@@ -50,7 +50,7 @@ stays as-is (root token, static scoped token for the runner).
 
 ## Step 1 — Enable the AppRole auth method
 
-Not yet enabled anywhere in this lab — `docs/07-vault/vault-setup.md` only ever set up the `kv-v2`
+Not yet enabled anywhere in this lab — `docs/07-vault/README.md` only ever set up the `kv-v2`
 secrets engine and token-based auth.
 
 ```bash
@@ -227,8 +227,8 @@ at an empty/nonexistent database on the very first real deploy, `force: true` or
 Running the actual `ansible-playbook` from the WSL control node (`msi`) failed `apt-get install
 python3-hvac` with `Temporary failure resolving 'archive.ubuntu.com'`. `/etc/resolv.conf` pointed
 at Tailscale's MagicDNS resolver (`100.100.100.100`), but no `tailscaled` runs inside WSL to answer
-it — the exact same class of bug `docs/07-vault/vault-setup.md` and
-`docs/09-github-actions-runner/actions-runner-setup.md`'s Issue 5 already hit, a third time, in a
+it — the exact same class of bug `docs/07-vault/README.md` and
+`docs/09-github-actions-runner/README.md`'s Issue 5 already hit, a third time, in a
 new environment. The file also had the immutable attribute set (`chattr +i`) from whenever
 Tailscale's installer last touched it, matching that file's own "DO NOT EDIT BY HAND" comment. Fix:
 `sudo chattr -i /etc/resolv.conf`, then overwrite with public resolvers
@@ -419,7 +419,7 @@ stopped touching disk entirely" section.
   design (see Step 4), but worth revisiting if this WSL-driven deploy flow becomes frequent enough
   that a 90-day manual rotation gets annoying. The new `asw-app-server-agent` role shares this
   design (also no rotation automation, also `secret_id_ttl=0` for the same reason).
-- **Vault still runs with `tls_disable = true`** (`docs/07-vault/vault-setup.md`). Fine behind
+- **Vault still runs with `tls_disable = true`** (`docs/07-vault/README.md`). Fine behind
   Tailscale for DB-engine root passwords; now the app's own secrets (`APP_KEY` included) cross that
   same unencrypted listener too. Not blocking for a lab with no real data — noted, not fixed.
 - ~~Secret rotation requires a manual php-fpm restart to take effect~~ — **wrong, corrected after

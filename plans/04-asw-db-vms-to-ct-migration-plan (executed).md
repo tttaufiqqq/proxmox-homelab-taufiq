@@ -54,7 +54,7 @@ This migration touches the **sibling repo**
 `C:\Users\taufi\Documents\Dev\Animal-Shelter-Workshop`), not this one —
 that repo owns `app-server`/DB VM Terraform and Ansible per the split
 documented in this repo's
-[`docs/20-homelab-terraform/homelab-terraform-split.md`](../docs/20-homelab-terraform/homelab-terraform-split.md).
+[`docs/20-homelab-terraform/README.md`](../docs/20-homelab-terraform/README.md).
 The Jenkins CT (follow-up, not applied now) belongs in *this* repo's
 `infrastructure/terraform/homelab-infra.tf` instead, since it's
 homelab-shared, not ASW-specific — same ownership logic as that split doc.
@@ -106,7 +106,7 @@ path — this is rebuild + data migration + cutover, not an in-place import.
    `mysqldump --single-transaction --routines --triggers --events <db>` /
    `pg_dump --format=custom --clean --if-exists`. **Must be a dump taken
    now, not an old one** —
-   [`docs/16-stored-routine-definer-privilege-split/`](../docs/16-stored-routine-definer-privilege-split/stored-routine-definer-privilege-split.md)
+   [`docs/16-stored-routine-definer-privilege-split/`](../docs/16-stored-routine-definer-privilege-split/README.md)
    documents a real production outage caused by restoring a *stale*
    pre-fix dump whose routines/triggers still carried the wrong
    `DEFINER=`. A fresh dump carries today's already-fixed
@@ -121,7 +121,7 @@ path — this is rebuild + data migration + cutover, not an in-place import.
    real test suite (or at minimum a manual smoke test per connection)
    against the new host. Only *after* that passes, cut the app's config
    over. This mirrors the real incident already logged in
-   [`docs/13-mariadb-reporting-booking-split/`](../docs/13-mariadb-reporting-booking-split/mariadb-reporting-booking-split.md):
+   [`docs/13-mariadb-reporting-booking-split/`](../docs/13-mariadb-reporting-booking-split/README.md):
    cutting a table-drop before the config pointed at the new host briefly
    served the live app against a broken database. Cutover before cleanup,
    always.

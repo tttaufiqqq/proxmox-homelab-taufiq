@@ -98,7 +98,7 @@ touches Ansible.
   `linux-mongodb`, and `linux-observability` aren't ASW-specific (shared
   monitoring, general storage, general compute), so they moved to this
   meta-repo's own Terraform instead of living inside one app's repo. Full
-  story: `docs/20-homelab-terraform/homelab-terraform-split.md`.
+  story: `docs/20-homelab-terraform/README.md`.
 - **Automated the whole pipeline** — `provision-test-loop.sh` (bash
   orchestrator) + `resolve_tailscale_ips.py` (the one genuinely
   data-processing piece), covering everything from a capacity check

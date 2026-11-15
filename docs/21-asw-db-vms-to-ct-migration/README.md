@@ -4,7 +4,7 @@
 **Plan:** [`plans/04-asw-db-vms-to-ct-migration-plan (executed).md`](../../plans/04-asw-db-vms-to-ct-migration-plan%20(executed).md)
 **Repo the actual infra changes live in:** `Animal-Shelter-Workshop` (this
 write-up lives in the homelab meta-repo instead, same split as every other
-ASW-infra doc here — see `docs/20-homelab-terraform/homelab-terraform-split.md`)
+ASW-infra doc here — see `docs/20-homelab-terraform/README.md`)
 
 ## Why
 

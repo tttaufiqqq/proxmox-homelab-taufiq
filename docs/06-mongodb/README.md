@@ -119,7 +119,7 @@ added — an orphaned line with no active parent key. `mongod` failed to start
 `tailscale up` inside the CT failed with `failed to connect to local tailscaled ...
 Got error: 503 Service Unavailable: no backend`, even though `tailscaled` itself showed
 as `active` in systemd. Same root cause already hit and fixed on the Vault CT (see
-[`docs/07-vault/vault-setup.md`, issue 6](../07-vault/vault-setup.md#6-tailscale-tun-device-missing)):
+[`docs/07-vault/README.md`, issue 6](../07-vault/README.md#6-tailscale-tun-device-missing)):
 an unprivileged LXC container doesn't get `/dev/net/tun` by default, so `tailscaled`
 starts but can't bring up its backend. Fixed the same way, from the Proxmox host:
 
@@ -220,7 +220,7 @@ searchdomain: local
 
 Added as a new MongoDB data source (`proxmox-linux-mongodb`) in DataGrip, alongside the
 other relational connections — full screenshot and details in
-[`docs/03-datagrip/datagrip-connectivity.md`](../03-datagrip/datagrip-connectivity.md#mongodb-linux-mongodb):
+[`docs/03-datagrip/README.md`](../03-datagrip/README.md#mongodb-linux-mongodb):
 
 - **Host:** `192.168.0.108` (screenshot predates the Tailscale join — `linux-mongodb.taufiq.lab`
   and `100.82.200.94` both work now too)

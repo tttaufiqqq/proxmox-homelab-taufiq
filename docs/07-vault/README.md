@@ -351,7 +351,7 @@ Verified key-based SSH still works immediately after.
 
 Every consumer above authenticates with the root token. Two later additions deliberately don't:
 
-- `docs/09-github-actions-runner/actions-runner-setup.md` — `linux-gh-runner` uses a scoped
+- `docs/09-github-actions-runner/README.md` — `linux-gh-runner` uses a scoped
   read-only **static token** (`gh-runner` policy, `secret/{mysql,mariadb,postgres}`).
 - `docs/11-vault-approle-app-integration/` — [`Animal-Shelter-Workshop`](https://github.com/tttaufiqqq/Animal-Shelter-Workshop)'s Ansible deploy uses a
   scoped **AppRole** (`asw-deploy` policy, `secret/animal-shelter-workshop`) instead of a static

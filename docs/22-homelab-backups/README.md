@@ -49,7 +49,7 @@
 The legacy group is `101` `app-server`, `102` `linux-sql-server`, and
 `104`-`107` (old `linux-mysql`/`linux-mariadb`/`linux-postgres`/`linux-oracle-db`),
 all stopped and mostly superseded by the CT migration in
-[`docs/21-asw-db-vms-to-ct-migration`](../21-asw-db-vms-to-ct-migration/asw-db-vms-to-ct-migration.md).
+[`docs/21-asw-db-vms-to-ct-migration`](../21-asw-db-vms-to-ct-migration/README.md).
 Frozen data, not worth re-uploading every week.
 
 ## What broke, how I found it, how I recovered
@@ -145,4 +145,4 @@ Frozen data, not worth re-uploading every week.
 | Prune log | `/var/log/vzdump-drive-prune.log` (Proxmox host) |
 | Weekly backups on Drive | `Proxmox Backup/weekly/<ISO-week>/`, last 4 kept |
 | Legacy one-time backups on Drive | `Proxmox Backup/legacy-one-time/`, not pruned |
-| This write-up | `proxmox-homelab-taufiq/docs/22-homelab-backups/homelab-backup-pipeline.md` |
+| This write-up | `proxmox-homelab-taufiq/docs/22-homelab-backups/README.md` |

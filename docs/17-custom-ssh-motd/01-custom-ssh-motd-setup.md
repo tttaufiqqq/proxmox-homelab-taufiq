@@ -1,7 +1,7 @@
 # Custom SSH Login Banner (Dynamic MOTD) — Setup Documentation
 
 **Date:** 2026-07-22
-**Scope:** Fleet-wide — every VM/CT in [`docs/02-dns/dns-setup.md`](../02-dns/dns-setup.md)'s inventory
+**Scope:** Fleet-wide — every VM/CT in [`docs/02-dns/README.md`](../02-dns/README.md)'s inventory
 **Mechanism:** `/etc/update-motd.d/99-custom` (Ubuntu/Debian hosts) or
 `/etc/profile.d/` + `/usr/local/bin/custom-motd.sh` (Oracle Linux), a figlet +
 per-role `case` script
@@ -392,7 +392,7 @@ second pass once they came up — see the per-host notes below.
 | `linux-mongodb` | Installed and verified live earlier; `mongod` itself is failing on this host (see Notes) — the banner's health check correctly reports `[ DOWN ]`, a real finding, not a script bug; currently powered off (intentional) |
 | `linux-vault` | Installed and verified live earlier — see Notes for the DNS/figlet and `VAULT_ADDR` fixes this host needed; currently powered off (intentional) |
 | `linux-sql-server` | **Installed and verified live**, currently on |
-| `linux-mini-io` | **Installed and verified live**, currently on — needed a password for sudo (matches the known note in `docs/05-minio/minio-setup.md`) |
+| `linux-mini-io` | **Installed and verified live**, currently on — needed a password for sudo (matches the known note in `docs/05-minio/README.md`) |
 | `linux-mysql` | **Installed and verified live**, currently on |
 | `linux-mariadb` | **Installed and verified live**, currently on — real hostname is legacy `workshop-2`, initially fell through to "General Purpose Server" until fixed, see Notes item 9 |
 | `linux-postgres` | **Installed and verified live**, currently on |
@@ -433,7 +433,7 @@ Issues found and fixed while rolling this out across the live hosts above:
    Tailscale-managed `/etc/resolv.conf` (`100.100.100.100`) returns `SERVFAIL`
    for anything outside the tailnet, unrelated to this MOTD work — same
    family of DNS quirk already logged for CT 108/111 in
-   [`docs/02-dns/dns-setup.md`](../02-dns/dns-setup.md) §12b. Worked around
+   [`docs/02-dns/README.md`](../02-dns/README.md) §12b. Worked around
    it by downloading the `figlet` `.deb` on a peer host with working DNS
    (`linux-gh-runner`) and `dpkg -i`-ing it directly on `linux-vault` over
    Tailscale, so no network/DNS config on the CT itself was touched. If this
@@ -441,7 +441,7 @@ Issues found and fixed while rolling this out across the live hosts above:
    Step 1.
 2. **`VAULT_ADDR` isn't visible to `/etc/update-motd.d/` scripts** even
    though it's exported in `linux-vault`'s `~/.bashrc` (per
-   [`docs/07-vault/vault-setup.md`](../07-vault/vault-setup.md)) — MOTD
+   [`docs/07-vault/README.md`](../07-vault/README.md)) — MOTD
    scripts run non-interactively via PAM, which never sources `~/.bashrc`.
    The original script's Vault check would have always printed `VAULT_ADDR
    not set` at real login, never an actual seal status. Fixed by defaulting
@@ -507,7 +507,7 @@ Issues found and fixed while rolling this out across the live hosts above:
     mechanism, so Steps 1-4 don't apply there; used `/etc/profile.d/` plus a
     separate executable instead (Step 2b). Its SSH user also isn't in
     `sudoers` at all (documented separately in
-    [`docs/01-oracle/oracle-install.md`](../01-oracle/oracle-install.md)'s
+    [`docs/01-oracle/README.md`](../01-oracle/README.md)'s
     "Root Privilege Escalation" section) — used `su -` throughout instead of
     `sudo`.
 11. **Figured out why `dnf`/`apt` fail to resolve public domains on
@@ -607,7 +607,7 @@ plain scripted command does not.
 ## Addendum (2026-07-24) — VLAN / Subnet ASCII Diagrams
 
 **Scope:** Reference diagrams for the network segmentation work in
-[`docs/18-network-segmentation/network-segmentation-execution.md`](../18-network-segmentation/network-segmentation-execution.md)
+[`docs/18-network-segmentation/README.md`](../18-network-segmentation/README.md)
 and `homelab-network-segmentation-execution-plan.md` (`plans/`) — included
 here alongside the fastfetch addendum above as a snapshot of the fleet's
 current network layout. Also saved standalone as

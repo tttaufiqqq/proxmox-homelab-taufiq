@@ -4,9 +4,9 @@ Quick-reference for connecting to and administering the `GLM_APP` schema
 (Green Lifestyle Market backend — [`green-lifestyle-market`](https://github.com/tttaufiqqq/green-lifestyle-market)
 — `FREEPDB1` on `linux-oracle-db`). Full
 Oracle connectivity background lives in
-[`docs/03-datagrip/datagrip-connectivity.md`](../03-datagrip/datagrip-connectivity.md) —
+[`docs/03-datagrip/README.md`](../03-datagrip/README.md) —
 this doc only covers what's specific to this one project. For how GLM is hosted,
-see [`docs/04-spring-boot/spring-boot-setup.md`](../04-spring-boot/spring-boot-setup.md).
+see [`docs/04-spring-boot/README.md`](../04-spring-boot/README.md).
 
 > **Scope note:** GLM is a learning project with no real users — "prod" below just
 > means "the schema the deployed copy uses," kept separate from "dev" for DBA practice
@@ -25,7 +25,7 @@ not just a filter. To browse this project's data:
 3. Navigate: `Database Navigator → connection → Schemas → GLM_APP → Tables`.
 
 > Written while the GUI client in use was DBeaver, since replaced by DataGrip
-> (see `docs/03-datagrip/datagrip-connectivity.md`); the "Show all schemas"
+> (see `docs/03-datagrip/README.md`); the "Show all schemas"
 > toggle lives under the equivalent Oracle connection settings in DataGrip
 > too, but hasn't been re-verified there since the switch.
 
@@ -33,7 +33,7 @@ not just a filter. To browse this project's data:
 
 All Oracle credentials for this DB (`linux-oracle-db`, `FREEPDB1`), instance-wide and
 GLM-specific. No `@` in Oracle passwords — see
-[`docs/03-datagrip/datagrip-connectivity.md`](../03-datagrip/datagrip-connectivity.md).
+[`docs/03-datagrip/README.md`](../03-datagrip/README.md).
 
 | User | Role | Password | Use |
 |---|---|---|---|

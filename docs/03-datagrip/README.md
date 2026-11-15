@@ -79,7 +79,7 @@ others (DNS hostname, `User & Password` auth) but aren't screenshotted below.
 ## MongoDB (linux-mongodb)
 
 This CT joined the tailnet 2026-07-17 and `mongod` was bound to that address the same
-day (see [`docs/06-mongodb/mongodb-setup.md`](../06-mongodb/mongodb-setup.md)), so
+day (see [`docs/06-mongodb/README.md`](../06-mongodb/README.md)), so
 `linux-mongodb.taufiq.lab` / `100.82.200.94` work now too. The screenshot below predates
 that change and still shows the raw LAN IP.
 

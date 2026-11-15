@@ -355,14 +355,14 @@ LAN segmentation.
 - **VLANs 50, 60, 70 are reserved but empty.** No devices, no traffic,
   intentionally kept unused until Ceph, a second public-facing service, or
   media apps actually get built. **VLAN 80 activated** during Stage 6
-  (Observability) — see `docs/18-network-segmentation/network-segmentation-execution.md`'s
+  (Observability) — see `docs/18-network-segmentation/README.md`'s
   VLAN 80 section.
 - **`linux-gh-runner`'s CD reach is a deliberate hole in default-deny.** It's
   allowed SSH to every VLAN so Ansible can converge the fleet — scoped to one
   host and one port, but still an exception to "nothing crosses VLANs
   without a specific reason." Accepted since CD needs it and the SSH key it
   uses is already scoped/revocable independently of my own admin key (see
-  `docs/09-github-actions-runner/actions-runner-setup.md`).
+  `docs/09-github-actions-runner/README.md`).
 
 ---
 
@@ -521,7 +521,7 @@ installer ISO, a firewall design gap that blocked OPNsense's own DNS
 resolver, and two separate per-VM host firewalls (`firewalld` on Oracle
 Linux, `ufw` on Ubuntu) gating traffic independently of any VLAN rule. Full
 narrative with screenshots:
-[`docs/18-network-segmentation/network-segmentation-execution.md`](../docs/18-network-segmentation/network-segmentation-execution.md).
+[`docs/18-network-segmentation/README.md`](../docs/18-network-segmentation/README.md).
 
 ### Proof
 Screenshots and command output backing up the claims above. Images live in

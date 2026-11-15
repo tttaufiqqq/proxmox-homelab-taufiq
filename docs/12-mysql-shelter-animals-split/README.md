@@ -157,4 +157,4 @@ detail: `Animal-Shelter-Workshop/CLAUDE.md`'s Database Connection Mapping.
 directly above preserved every stored procedure/trigger's original `DEFINER=workshop_2@%` clause —
 since `workshop_2` has no privileges on `workshop_2_prod`, this quietly broke every routine on both
 `shelter` and `animals`, discovered as a live production outage and fixed the same day. Full
-detail: [`docs/16-stored-routine-definer-privilege-split/`](../16-stored-routine-definer-privilege-split/stored-routine-definer-privilege-split.md).
+detail: [`docs/16-stored-routine-definer-privilege-split/`](../16-stored-routine-definer-privilege-split/README.md).

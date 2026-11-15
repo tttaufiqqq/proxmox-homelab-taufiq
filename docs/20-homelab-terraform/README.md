@@ -88,4 +88,4 @@
 | New MinIO bucket + scoped user | `homelab-infra-tfstate` bucket, `terraform-homelab` user, both on `linux-mini-io` (not in git) |
 | ASW's trimmed-down Terraform | `Animal-Shelter-Workshop/infrastructure/terraform/containers.tf` + `production-vms.tf` |
 | ASW's updated docs | `Animal-Shelter-Workshop/docs/07-terraform.md`, `CLAUDE.md` (gitignored) |
-| This write-up | `proxmox-homelab-taufiq/docs/20-homelab-terraform/homelab-terraform-split.md` |
+| This write-up | `proxmox-homelab-taufiq/docs/20-homelab-terraform/README.md` |

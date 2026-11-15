@@ -3,7 +3,7 @@
 **IP:** `100.120.243.96` Tailscale (stable — use this one) / `192.168.0.105` local LAN (DHCP, **not static**
 — confirmed via `hostname -I` on 2026-07-14, will drift on reboot and can collide with other VMs' DHCP
 leases). Corrected 2026-07-14: this VM is a distinct Tailscale node named `spring-boot-app`, separate from
-the `linux-app-server` / VM101 entry in [`docs/02-dns/dns-setup.md`](../02-dns/dns-setup.md) (that entry's
+the `linux-app-server` / VM101 entry in [`docs/02-dns/README.md`](../02-dns/README.md) (that entry's
 `192.168.0.102` / `100.100.123.90` is a different, currently-offline VM). The `192.168.0.101` previously
 listed here was never reachable and appears to have been a typo. Always use the Tailscale IP for this VM.
 **Purpose:** Sole host for the live Green Lifestyle Market (GLM) Spring Boot app, with Oracle DB backend.
@@ -20,7 +20,7 @@ Spring Boot plus Oracle, mainly as an experiment to compare performance
 between the two stacks. This server hosts the rewritten app —
 [`green-lifestyle-market`](https://github.com/tttaufiqqq/green-lifestyle-market) — and the
 `linux-oracle-db` VM documented in
-[`docs/01-oracle/oracle-install.md`](../01-oracle/oracle-install.md) is
+[`docs/01-oracle/README.md`](../01-oracle/README.md) is
 the database backend it connects to.
 
 ---
@@ -299,7 +299,7 @@ tmux ls
 ## Oracle DB Connectivity Check
 
 Before running the app, verify the Oracle Linux VM (`linux-oracle-db`, see
-[`docs/01-oracle/oracle-install.md`](../01-oracle/oracle-install.md)) is
+[`docs/01-oracle/README.md`](../01-oracle/README.md)) is
 reachable on port 1521:
 
 ```bash
@@ -383,5 +383,5 @@ sudo systemctl start cloudflared-prod
 
 ## Related Docs
 
-- [`docs/01-oracle/oracle-install.md`](../01-oracle/oracle-install.md): how the Oracle backend this app connects to was built
-- [`docs/02-dns/dns-setup.md`](../02-dns/dns-setup.md): where `linux-oracle-db.taufiq.lab` and other lab hostnames come from
+- [`docs/01-oracle/README.md`](../01-oracle/README.md): how the Oracle backend this app connects to was built
+- [`docs/02-dns/README.md`](../02-dns/README.md): where `linux-oracle-db.taufiq.lab` and other lab hostnames come from

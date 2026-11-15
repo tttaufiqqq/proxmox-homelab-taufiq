@@ -80,7 +80,7 @@ pct create 111 local:vztmpl/ubuntu-24.04-standard_24.04-2_amd64.tar.zst \
   --ostype ubuntu
 
 # TUN device passthrough — required for Tailscale in an unprivileged CT,
-# same fix as linux-vault (see docs/07-vault/vault-setup.md)
+# same fix as linux-vault (see docs/07-vault/README.md)
 echo 'lxc.cgroup2.devices.allow: c 10:200 rwm' >> /etc/pve/lxc/111.conf
 echo 'lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file' >> /etc/pve/lxc/111.conf
 
@@ -146,7 +146,7 @@ until the device is approved from a browser. Approved manually via
 
 ### 3. `gpg: command not found` adding the HashiCorp apt key
 Ubuntu 24.04's minimal template doesn't ship `gpg`. Same repo-add steps as
-`vault-setup.md` failed at the `gpg --dearmor` step until `apt install -y
+`docs/07-vault/README.md` failed at the `gpg --dearmor` step until `apt install -y
 gpg` ran first.
 
 ### 4. Vault token TTL capped below what was requested
@@ -350,7 +350,7 @@ this CT for either.
 
 ## Vault Integration — Scoped Token, Not the Root Token
 
-Every other secret consumer in this lab (see `docs/07-vault/vault-setup.md`)
+Every other secret consumer in this lab (see `docs/07-vault/README.md`)
 authenticates with the **root token**. That's fine for a human at a
 terminal; it's too broad for a CI runner that executes whatever a workflow
 file in the repo tells it to. This runner gets a purpose-built, read-only
@@ -495,7 +495,7 @@ test.
   this CT genuinely had zero DNS record, the only real gap found. `systemctl
   reload` alone didn't pick it up (SIGHUP doesn't re-read new `address=`
   lines); a full `systemctl restart dnsmasq` did. Full detail:
-  `docs/02-dns/dns-setup.md`'s §12b.
+  `docs/02-dns/README.md`'s §12b.
 - First real `tests.yml` run (2026-07-19) exposed a genuine bug in a third-party
   action, triggered specifically by this CT's name containing `linux`, plus 3
   more gaps found getting the workflow to actually finish (see Issue 6) — all

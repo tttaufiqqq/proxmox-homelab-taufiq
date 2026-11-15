@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-20
 **Goal:** Following the `shelter`/`animals` split earlier the same day (see
-[`docs/12-mysql-shelter-animals-split/`](../12-mysql-shelter-animals-split/mysql-shelter-animals-split.md)),
+[`docs/12-mysql-shelter-animals-split/`](../12-mysql-shelter-animals-split/README.md)),
 the same gap existed one connection pair over: `reporting` and `booking` shared one physical
 MariaDB server (`linux-mariadb`, VM 105). This finishes the job — every one of
 [`Animal-Shelter-Workshop`](https://github.com/tttaufiqqq/Animal-Shelter-Workshop)'s 5 Laravel
@@ -91,4 +91,4 @@ physical host: `reporting` → `linux-mariadb`, `booking` → `linux-mariadb-2`,
 clause — since `workshop_2` has no privileges on `workshop_2_prod`, this quietly broke every
 routine on both `reporting` and `booking`, discovered as a live production outage and fixed the
 same day. Full detail:
-[`docs/16-stored-routine-definer-privilege-split/`](../16-stored-routine-definer-privilege-split/stored-routine-definer-privilege-split.md).
+[`docs/16-stored-routine-definer-privilege-split/`](../16-stored-routine-definer-privilege-split/README.md).

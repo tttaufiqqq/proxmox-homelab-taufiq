@@ -110,7 +110,7 @@
 | Dashboard | Grafana, `Proxmox Monitoring`, `http://100.77.185.81:3000/d/asw-fleet-overview/proxmox-monitoring`, built via Grafana's API, not tracked in git |
 | Alert rules | `Animal-Shelter-Workshop` repo, `infrastructure/ansible/templates/prometheus.yml.j2`, `infrastructure/ansible/files/prometheus-alert-rules.yml` |
 | Prometheus/Grafana host | `linux-observability` (CT 114) |
-| This write-up | `proxmox-homelab-taufiq/docs/23-proxmox-monitoring/proxmox-monitoring.md` |
+| This write-up | `proxmox-homelab-taufiq/docs/23-proxmox-monitoring/README.md` |
 
 ## What's still open
 

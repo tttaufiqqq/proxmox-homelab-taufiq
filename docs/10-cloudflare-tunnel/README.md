@@ -21,8 +21,7 @@ renewal timer. That plan is still sound and still committed in that repo's
    payments. The stakes that would normally justify certbot's extra rigor (protecting real PII in
    transit) don't apply.
 2. A Cloudflare domain (`tttaufiqqq.com`) was already available, and this lab already uses
-   Cloudflare Tunnel for `spring-boot-app`'s public access (see `docs/04-spring-boot/
-   spring-boot-setup.md`) — reusing a pattern already proven here beats standing up a second,
+   Cloudflare Tunnel for `spring-boot-app`'s public access (see [`docs/04-spring-boot/README.md`](../04-spring-boot/README.md)) — reusing a pattern already proven here beats standing up a second,
    different TLS mechanism.
 
 Cloudflare Tunnel wins on convenience specifically: **no router port-forwarding, no NAT/CGNAT
@@ -178,7 +177,7 @@ through nginx+php-fpm with nothing running manually outside systemd's management
 **Confidence is high but not proven** — recommend an actual `pct`/Proxmox-level shutdown + restart
 of VM 101 the next time it's convenient, then re-checking `curl -sI
 https://animal-shelter-workshop.tttaufiqqq.com/` and each service's `systemctl is-active` fresh
-after boot, the same way `docs/09-github-actions-runner/actions-runner-setup.md`'s reboot test did
+after boot, the same way `docs/09-github-actions-runner/README.md`'s reboot test did
 for CT 111.
 
 ## Notes / Known Gaps

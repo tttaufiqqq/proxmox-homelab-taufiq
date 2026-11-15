@@ -51,7 +51,7 @@ This document is written as an honest troubleshooting log, not a sanitized tutor
 | DBMS | Oracle Database 23ai Free (`23.7.0.25.01`) |
 | DB identifiers | CDB: `FREE` · PDB: `FREEPDB1` |
 | Remote access | Tailscale mesh only (LAN/public access disabled) |
-| DB client | DBeaver Community at time of writing; DataGrip since (see [`docs/03-datagrip`](../03-datagrip/datagrip-connectivity.md)) |
+| DB client | DBeaver Community at time of writing; DataGrip since (see [`docs/03-datagrip`](../03-datagrip/README.md)) |
 
 ---
 
@@ -500,7 +500,7 @@ enabled
 ## Phase 12: Verification via DBeaver
 
 > DBeaver was the GUI client in use at the time this install was verified; the lab has
-> since moved to DataGrip (see [`docs/03-datagrip/datagrip-connectivity.md`](../03-datagrip/datagrip-connectivity.md)). Connection
+> since moved to DataGrip (see [`docs/03-datagrip/README.md`](../03-datagrip/README.md)). Connection
 > fields below are client-agnostic and still apply.
 
 ### Administrative connection (SYSDBA)
@@ -575,9 +575,9 @@ Both connections verified successfully from DBeaver Community over the Tailscale
 
 ## Related Docs
 
-- [`docs/02-dns/dns-setup.md`](../02-dns/dns-setup.md): how this VM got its `linux-oracle-db.taufiq.lab` hostname
-- [`docs/03-datagrip/datagrip-connectivity.md`](../03-datagrip/datagrip-connectivity.md): current GUI client connection setup for every engine, including this one
-- [`docs/04-spring-boot/spring-boot-setup.md`](../04-spring-boot/spring-boot-setup.md): the app server that uses this VM as its database backend
+- [`docs/02-dns/README.md`](../02-dns/README.md): how this VM got its `linux-oracle-db.taufiq.lab` hostname
+- [`docs/03-datagrip/README.md`](../03-datagrip/README.md): current GUI client connection setup for every engine, including this one
+- [`docs/04-spring-boot/README.md`](../04-spring-boot/README.md): the app server that uses this VM as its database backend
 
 ---
 

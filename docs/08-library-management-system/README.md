@@ -4,7 +4,7 @@
 **Type:** Windows desktop app (.NET Framework 4.7.2, WinForms, C#), distributed as a
 per-user installer — not a service hosted on any VM/CT in this homelab.
 
-> **Scope note:** unlike [`green-lifestyle-market`](../04-spring-boot/spring-boot-setup.md),
+> **Scope note:** unlike [`green-lifestyle-market`](../04-spring-boot/README.md),
 > which runs *on* a homelab VM (`spring-boot-app`), this project runs on end users'
 > Windows machines and only reaches *into* the homelab over the network for its database
 > and object storage. This doc exists to record that dependency from the infrastructure
@@ -24,7 +24,7 @@ Library Management System still works" — the same reason
 | Service | VM | Purpose |
 |---|---|---|
 | SQL Server 2022 | `linux-sql-server` (VM 102, `linux-sql-server.taufiq.lab`) | Backend for the `Library` database (`Users`, `Books`, `IssuesBooks` tables), accessed via LINQ-to-SQL over `System.Data.SqlClient` |
-| MinIO | `linux-mini-io` (VM 109, see [`docs/05-minio/minio-setup.md`](../05-minio/minio-setup.md)) | Object storage for book cover images, via the official `Minio` .NET SDK (pinned to `6.0.4` — later versions have a known `PutObjectAsync` bug on .NET Framework) |
+| MinIO | `linux-mini-io` (VM 109, see [`docs/05-minio/README.md`](../05-minio/README.md)) | Object storage for book cover images, via the official `Minio` .NET SDK (pinned to `6.0.4` — later versions have a known `PutObjectAsync` bug on .NET Framework) |
 
 Both are shared, multi-tenant instances, not infrastructure stood up specifically for
 this project:
@@ -38,7 +38,7 @@ this project:
   System connects through a login (`library_app`) scoped to `db_datareader`/`db_datawriter`
   on the `Library` database only — it cannot see or touch whatever else is on that instance.
 - The MinIO instance also serves GLM's `glm-product-images` bucket (see the
-  [2026-07-17 GLM entry](../05-minio/minio-setup.md#2026-07-17--glm-project-bucket)
+  [2026-07-17 GLM entry](../05-minio/README.md#2026-07-17--glm-project-bucket)
   in the MinIO doc). Library Management System has its own bucket
   (`library-book-covers`) and its own least-privilege access key
   (`libraryapp-9bf57f53a1bf`, scoped to `GetObject`/`PutObject`/`DeleteObject`/
@@ -83,7 +83,7 @@ run it," which was the actual bar for a small, non-technical friend group.
 Decided instead to add a thin API layer (ASP.NET Core) hosted in this homelab, in
 front of SQL Server and MinIO, and expose *that* over the same Cloudflare Tunnel +
 Cloudflare Access pattern already proven out for Animal-Shelter-Workshop (see
-[`docs/10-cloudflare-tunnel/cloudflare-tunnel-setup.md`](../10-cloudflare-tunnel/cloudflare-tunnel-setup.md)).
+[`docs/10-cloudflare-tunnel/README.md`](../10-cloudflare-tunnel/README.md)).
 The WinForms client calls the API over HTTPS instead of opening a direct SQL Server
 connection or using the MinIO SDK against the homelab.
 
@@ -115,5 +115,5 @@ existing scope note that app-side work is tracked there, not here.
 
 ## Related Docs
 
-- [`docs/05-minio/minio-setup.md`](../05-minio/minio-setup.md) — the MinIO instance this project stores book covers in
+- [`docs/05-minio/README.md`](../05-minio/README.md) — the MinIO instance this project stores book covers in
 - [`docs/01-oracle/glm-db-access.md`](../01-oracle/glm-db-access.md) — the equivalent doc for GLM, this homelab's other downstream project
