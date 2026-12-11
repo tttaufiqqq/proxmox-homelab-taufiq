@@ -1,0 +1,12 @@
+all:
+  children:
+    vault_servers:
+      hosts:
+        vault:
+          ansible_host: 192.168.0.54
+          ansible_user: root
+          ansible_ssh_common_args: -o ProxyJump=root@100.97.8.93
+  vars:
+    vault_api: https://127.0.0.1:8200/v1
+    init_file: "{{ playbook_dir }}/../secrets/vault-init.json"
+    frontdoor_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/homelab-caddy/ansible"

@@ -1,0 +1,8 @@
+name: vault
+title: Vault
+group: Infrastructure
+description: Secrets manager
+icon: vault.png
+upstream: https://192.168.0.54:8200
+self_signed: true
+ping: 192.168.0.54

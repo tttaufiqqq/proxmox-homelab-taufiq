@@ -1,0 +1,271 @@
+- name: Install Vault
+  hosts: vault_servers
+  gather_facts: false
+  environment:
+    LC_ALL: C.UTF-8
+  handlers:
+    # a restart seals Vault; the unseal play below opens it again
+    - name: Restart vault
+      ansible.builtin.systemd_service:
+        name: vault
+        state: restarted
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+
+    - name: Base packages
+      ansible.builtin.apt:
+        name: [ca-certificates, tzdata]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Timezone
+      community.general.timezone:
+        name: Asia/Kuala_Lumpur
+
+    - name: HashiCorp repository key
+      ansible.builtin.get_url:
+        url: https://apt.releases.hashicorp.com/gpg
+        dest: /usr/share/keyrings/hashicorp.asc
+        mode: "0644"
+
+    - name: HashiCorp repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/hashicorp.list
+        content: "deb [signed-by=/usr/share/keyrings/hashicorp.asc] https://apt.releases.hashicorp.com noble main\n"
+        mode: "0644"
+      register: repo
+
+    - name: Install Vault
+      ansible.builtin.apt:
+        name: vault
+        update_cache: "{{ repo is changed }}"
+
+    - name: Audit log directory
+      ansible.builtin.file:
+        path: /var/log/vault
+        state: directory
+        owner: vault
+        group: vault
+        mode: "0750"
+
+    - name: Configuration
+      ansible.builtin.template:
+        src: templates/vault.hcl.j2
+        dest: /etc/vault.d/vault.hcl
+        owner: vault
+        group: vault
+        mode: "0640"
+      notify: Restart vault
+
+    - name: Service running
+      ansible.builtin.systemd_service:
+        name: vault
+        enabled: true
+        state: started
+
+- name: Initialise once
+  hosts: vault_servers
+  gather_facts: false
+  tasks:
+    - name: Is it initialised
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/sys/init"
+        validate_certs: false
+      register: init
+      until: init.status == 200
+      retries: 20
+      delay: 3
+
+    - name: Initialise and save the keys on the control machine
+      when: not init.json.initialized
+      block:
+        - name: Initialise
+          ansible.builtin.uri:
+            url: "{{ vault_api }}/sys/init"
+            method: PUT
+            body_format: json
+            body: { secret_shares: 3, secret_threshold: 2 }
+            validate_certs: false
+          register: new
+          no_log: true
+
+        - name: Save keys and root token
+          ansible.builtin.copy:
+            dest: "{{ init_file }}"
+            content: "{{ new.json | to_nice_json }}"
+            mode: "0600"
+          delegate_to: localhost
+          no_log: true
+
+- name: Unseal
+  ansible.builtin.import_playbook: unseal.yml
+
+- name: Configure Vault
+  hosts: vault_servers
+  gather_facts: false
+  vars:
+    auth:
+      X-Vault-Token: "{{ (lookup('ansible.builtin.file', init_file) | from_json).root_token }}"
+    ui_password: "{{ lookup('ansible.builtin.password', playbook_dir + '/../secrets/ui-password', chars=['ascii_letters', 'digits'], length=24) }}"
+  module_defaults:
+    ansible.builtin.uri:
+      validate_certs: false
+  tasks:
+    - name: Current mounts, auth methods and audit devices
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/sys/{{ item }}"
+        headers: "{{ auth }}"
+      loop: [mounts, auth, audit]
+      register: current
+      no_log: true
+
+    - name: Audit log
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/sys/audit/file"
+        method: PUT
+        headers: "{{ auth }}"
+        body_format: json
+        body: { type: file, options: { file_path: /var/log/vault/audit.log } }
+        status_code: [200, 204]
+      when: "'file/' not in current.results[2].json"
+      changed_when: true
+      no_log: true
+
+    - name: Key-value store at secret/
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/sys/mounts/secret"
+        method: POST
+        headers: "{{ auth }}"
+        body_format: json
+        body: { type: kv, options: { version: "2" } }
+        status_code: [200, 204]
+      when: "'secret/' not in current.results[0].json"
+      changed_when: true
+      no_log: true
+
+    - name: Username and password login
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/sys/auth/userpass"
+        method: POST
+        headers: "{{ auth }}"
+        body_format: json
+        body: { type: userpass }
+        status_code: [200, 204]
+      when: "'userpass/' not in current.results[1].json"
+      changed_when: true
+      no_log: true
+
+    - name: Admin policy
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/sys/policies/acl/admin"
+        method: PUT
+        headers: "{{ auth }}"
+        body_format: json
+        body:
+          policy: |
+            path "*" {
+              capabilities = ["create", "read", "update", "patch", "delete", "list", "sudo"]
+            }
+        status_code: [200, 204]
+      no_log: true
+
+    - name: Does the admin user exist
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/auth/userpass/users/taufiq"
+        headers: "{{ auth }}"
+        status_code: [200, 404]
+      register: user
+      no_log: true
+
+    - name: Admin user
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/auth/userpass/users/taufiq"
+        method: POST
+        headers: "{{ auth }}"
+        body_format: json
+        body: { password: "{{ ui_password }}", token_policies: [admin] }
+        status_code: [200, 204]
+      when: user.status == 404
+      changed_when: true
+      no_log: true
+
+# Copies of secrets that already exist. The originals stay where they are.
+- name: Store the homelab secrets
+  hosts: vault_servers
+  gather_facts: false
+  vars:
+    auth:
+      X-Vault-Token: "{{ (lookup('ansible.builtin.file', init_file) | from_json).root_token }}"
+    home: "{{ lookup('ansible.builtin.env', 'HOME') }}"
+  module_defaults:
+    ansible.builtin.uri:
+      validate_certs: false
+  tasks:
+    - name: Build the list
+      ansible.builtin.set_fact:
+        entries: >-
+          {%- set out = [] -%}
+          {%- for db in [('postgres', '100.77.64.101', 5432), ('mysql', '100.82.97.36', 3306)] -%}
+          {%- for user in ['dba', 'dev', 'app'] -%}
+          {%- set _ = out.append({'path': 'databases/' ~ db[0] ~ '/' ~ user, 'data': {
+                'username': user,
+                'password': lookup('ansible.builtin.file', home ~ '/homelab-' ~ db[0] ~ '/secrets/' ~ user),
+                'host': db[1], 'port': db[2] | string, 'database': 'appdb'}}) -%}
+          {%- endfor -%}
+          {%- endfor -%}
+          {%- set _ = out.append({'path': 'infra/cloudflare', 'data': {
+                'api_token': lookup('ansible.builtin.file', home ~ '/homelab-caddy/secrets/cloudflare_token')}}) -%}
+          {%- set _ = out.append({'path': 'infra/proxmox', 'data': {
+                'api_token': lookup('ansible.builtin.file', home ~ '/homelab-postgres/.env').split("'")[1]}}) -%}
+          {{ out }}
+      no_log: true
+
+    - name: Read what is stored
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/secret/data/{{ item.path }}"
+        headers: "{{ auth }}"
+        status_code: [200, 404]
+      loop: "{{ entries }}"
+      register: stored
+      no_log: true
+
+    - name: Write anything missing or different
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/secret/data/{{ item.item.path }}"
+        method: POST
+        headers: "{{ auth }}"
+        body_format: json
+        body: { data: "{{ item.item.data }}" }
+      loop: "{{ stored.results }}"
+      when: item.status == 404 or item.json.data.data != item.item.data
+      changed_when: true
+      no_log: true
+
+- name: Add Vault to Caddy and Homepage
+  hosts: vault_servers
+  gather_facts: false
+  tasks:
+    - name: Write the app file
+      ansible.builtin.copy:
+        dest: "{{ frontdoor_dir }}/apps/vault.yml"
+        content: |
+          name: vault
+          title: Vault
+          group: Infrastructure
+          description: Secrets manager
+          icon: vault.png
+          upstream: https://{{ ansible_host }}:8200
+          self_signed: true
+          ping: {{ ansible_host }}
+        mode: "0644"
+      delegate_to: localhost
+      register: appfile
+
+    - name: Update Caddy and the dashboard
+      ansible.builtin.command: ansible-playbook site.yml
+      args:
+        chdir: "{{ frontdoor_dir }}"
+      delegate_to: localhost
+      changed_when: appfile is changed

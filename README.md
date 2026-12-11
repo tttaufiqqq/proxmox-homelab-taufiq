@@ -129,6 +129,7 @@ timeline, so each gets a full doc regardless of how smoothly it went.
 | 25 | [`docs/25-caddy-reverse-proxy/README.md`](docs/25-caddy-reverse-proxy/README.md) | A Caddy reverse proxy in a container, reached over Tailscale, with a Let's Encrypt wildcard certificate through Cloudflare DNS, managed by Terraform and Ansible |
 | 26 | [`docs/26-homepage-dashboard/README.md`](docs/26-homepage-dashboard/README.md) | A Homepage dashboard behind Caddy, where one file per app drives both the route and the tile |
 | 27 | [`docs/27-mysql-ct/README.md`](docs/27-mysql-ct/README.md) | A MySQL 8.4 container built like the PostgreSQL one, which adds itself to the dashboard when deployed |
+| 28 | [`docs/28-vault-ct/README.md`](docs/28-vault-ct/README.md) | HashiCorp Vault in a container for database passwords and API tokens, built with Terraform and Ansible |
 
 ---
 

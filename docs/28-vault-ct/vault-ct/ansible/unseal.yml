@@ -1,0 +1,25 @@
+# Run this after Vault or its container restarts: it always comes up sealed.
+- name: Unseal Vault
+  hosts: vault_servers
+  gather_facts: false
+  tasks:
+    - name: Seal status
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/sys/seal-status"
+        validate_certs: false
+      register: seal
+      until: seal.status == 200
+      retries: 20
+      delay: 3
+
+    - name: Unseal with two of the three keys
+      ansible.builtin.uri:
+        url: "{{ vault_api }}/sys/unseal"
+        method: PUT
+        body_format: json
+        body: { key: "{{ item }}" }
+        validate_certs: false
+      loop: "{{ (lookup('ansible.builtin.file', init_file) | from_json).keys_base64[:2] }}"
+      when: seal.json.sealed
+      changed_when: true
+      no_log: true
