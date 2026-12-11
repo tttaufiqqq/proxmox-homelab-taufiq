@@ -32,6 +32,8 @@ tutorial would be.
 
 ## Environment Inventory
 
+> The homelab was restarted from scratch on 2026-12-11. The inventory below describes the previous build. For the current one, see [doc 24](docs/24-postgres-ct-terraform-ansible/README.md).
+
 ### Proxmox Host
 
 ![The physical host — a Lenovo ThinkCentre M700 Tiny, tucked under a side table](images/proxmox-host-thinkcentre.jpeg)
@@ -123,6 +125,7 @@ timeline, so each gets a full doc regardless of how smoothly it went.
 | 21 | [`docs/20-homelab-terraform/README.md`](docs/20-homelab-terraform/README.md) | Splitting Terraform ownership: `Animal-Shelter-Workshop`'s own Terraform is scoped back down to just what that app needs (5 DB connections, `app-server`, `linux-vault`, `linux-gh-runner`), and the genuinely shared homelab infrastructure (`linux-mini-io`, `linux-k3s`, `linux-mongodb`, `linux-observability`) gets its own Terraform config in this repo instead — the first real infrastructure code (not just docs) to live here |
 | 22 | [`docs/21-asw-db-vms-to-ct-migration/README.md`](docs/21-asw-db-vms-to-ct-migration/README.md) | Migrating `Animal-Shelter-Workshop`'s three DB VMs (`linux-mysql`, `linux-mariadb`, `linux-postgres`) to CTs to reclaim RAM on a host that's RAM-bound, not CPU-bound (VMs here have no balloon device, so declared memory stays pinned regardless of actual use); done one database at a time, verified byte-identical before/after each move |
 | 23 | [`docs/22-homelab-backups/README.md`](docs/22-homelab-backups/README.md) | Weekly backups for every VM/CT on the host, `vzdump` → `rclone` → Google Drive, since PBS's chunk-based datastore doesn't work well over Drive but plain `vzdump` archives do; found and fixed along the way: the real `--script` flag name, vzdump hookscripts running with a stripped `PATH`/`HOME` and no custom env vars at all, and a `set -e` bug that reported a fully successful upload as a job failure |
+| 24 | [`docs/24-postgres-ct-terraform-ansible/README.md`](docs/24-postgres-ct-terraform-ansible/README.md) | First build after starting the homelab again from scratch: a PostgreSQL 18 container with separate admin, developer and application users, reachable over Tailscale, managed by Terraform (container) and Ansible (everything inside it) |
 
 ---
 
