@@ -1,0 +1,34 @@
+# Managed by Ansible
+{
+{% if cloudflare_token %}
+	acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+{% else %}
+	local_certs
+{% endif %}
+}
+
+*.{{ domain }} {
+	@hello host hello.{{ domain }}
+	handle @hello {
+		respond "Hello from Caddy"
+	}
+{% for site in sites %}
+
+	@{{ site.name }} host {{ site.name }}.{{ domain }}
+	handle @{{ site.name }} {
+{% if site.self_signed | default(false) %}
+		reverse_proxy {{ site.upstream }} {
+			transport http {
+				tls_insecure_skip_verify
+			}
+		}
+{% else %}
+		reverse_proxy {{ site.upstream }}
+{% endif %}
+	}
+{% endfor %}
+
+	handle {
+		respond "No such site" 404
+	}
+}

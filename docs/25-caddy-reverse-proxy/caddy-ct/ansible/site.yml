@@ -1,0 +1,168 @@
+- name: Prepare the container from the Proxmox host
+  hosts: proxmox
+  gather_facts: false
+  vars:
+    ct: "{{ hostvars['caddy'].ct_id }}"
+  tasks:
+    - name: Pass /dev/net/tun into the container (reboots it only when added)
+      ansible.builtin.shell: |
+        set -e
+        if pct config {{ ct }} | grep -q '/dev/net/tun'; then exit 0; fi
+        pct set {{ ct }} --dev0 /dev/net/tun
+        pct reboot {{ ct }}
+        echo changed
+      register: tun
+      changed_when: "'changed' in tun.stdout"
+
+- name: Caddy and Tailscale
+  hosts: proxy
+  gather_facts: false
+  environment:
+    LC_ALL: C.UTF-8
+  vars:
+    cloudflare_token: "{{ lookup('ansible.builtin.env', 'CLOUDFLARE_API_TOKEN') or lookup('ansible.builtin.file', playbook_dir + '/../secrets/cloudflare_token', errors='ignore') or '' }}"
+    tailscale_up: tailscale up --accept-dns=false --hostname=caddy
+  handlers:
+    - name: Restart caddy
+      ansible.builtin.systemd_service:
+        name: caddy
+        state: restarted
+        daemon_reload: true
+
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+
+    - name: Base packages
+      ansible.builtin.apt:
+        name: [curl, ca-certificates, tzdata]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Timezone
+      community.general.timezone:
+        name: Asia/Kuala_Lumpur
+
+    - name: Caddy repository key
+      ansible.builtin.get_url:
+        url: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
+        dest: /usr/share/keyrings/caddy-stable.asc
+        mode: "0644"
+
+    - name: Caddy repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/caddy-stable.list
+        content: "deb [signed-by=/usr/share/keyrings/caddy-stable.asc] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main\n"
+        mode: "0644"
+      register: caddy_repo
+
+    - name: Install Caddy
+      ansible.builtin.apt:
+        name: caddy
+        update_cache: "{{ caddy_repo is changed }}"
+
+    # get_url would download again on every run, so check for the file first
+    - name: Is that build already there
+      ansible.builtin.stat:
+        path: /usr/bin/caddy.custom
+      register: custom
+
+    # only needed with a token. Caddy's build service is slow: expect up to 30 minutes
+    - name: Download Caddy with the Cloudflare module
+      ansible.builtin.get_url:
+        url: https://caddyserver.com/api/download?os=linux&arch=amd64&p=github.com%2Fcaddy-dns%2Fcloudflare
+        dest: /usr/bin/caddy.custom
+        mode: "0755"
+        force: false
+        timeout: 120
+      when:
+        - cloudflare_token | length > 0
+        - not custom.stat.exists
+
+    - name: Use that build instead of the packaged one
+      ansible.builtin.shell: |
+        set -e
+        dpkg-divert --divert /usr/bin/caddy.default --rename /usr/bin/caddy
+        update-alternatives --install /usr/bin/caddy caddy /usr/bin/caddy.default 10
+        update-alternatives --install /usr/bin/caddy caddy /usr/bin/caddy.custom 50
+      args:
+        creates: /usr/bin/caddy.default
+      notify: Restart caddy
+      when: cloudflare_token | length > 0
+
+    - name: Cloudflare token
+      ansible.builtin.copy:
+        dest: /etc/caddy/caddy.env
+        content: "CLOUDFLARE_API_TOKEN={{ cloudflare_token | trim }}\n"
+        mode: "0600"
+      no_log: true
+      notify: Restart caddy
+
+    - name: Service reads the token
+      ansible.builtin.file:
+        path: /etc/systemd/system/caddy.service.d
+        state: directory
+        mode: "0755"
+
+    - name: Service drop-in
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/caddy.service.d/env.conf
+        content: "[Service]\nEnvironmentFile=/etc/caddy/caddy.env\n"
+        mode: "0644"
+      notify: Restart caddy
+
+    - name: Caddyfile
+      ansible.builtin.template:
+        src: templates/Caddyfile.j2
+        dest: /etc/caddy/Caddyfile
+        mode: "0644"
+        validate: env CLOUDFLARE_API_TOKEN={{ cloudflare_token | trim }} caddy validate --adapter caddyfile --config %s
+      no_log: "{{ cloudflare_token | length > 0 }}"
+      notify: Restart caddy
+
+    - name: Caddy running
+      ansible.builtin.systemd_service:
+        name: caddy
+        enabled: true
+        state: started
+
+    - name: Tailscale repository
+      ansible.builtin.get_url:
+        url: "https://pkgs.tailscale.com/stable/ubuntu/noble.{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: noarmor.gpg, dest: /usr/share/keyrings/tailscale-archive-keyring.gpg }
+        - { src: tailscale-keyring.list, dest: /etc/apt/sources.list.d/tailscale.list }
+      register: ts_repo
+
+    - name: Install Tailscale
+      ansible.builtin.apt:
+        name: tailscale
+        update_cache: "{{ ts_repo is changed }}"
+
+    - name: Tailscale service
+      ansible.builtin.systemd_service:
+        name: tailscaled
+        enabled: true
+        state: started
+
+    - name: Check login state
+      ansible.builtin.command: tailscale status --json
+      register: ts
+      changed_when: false
+
+    - name: Log in with an auth key
+      ansible.builtin.command: "{{ tailscale_up }} --auth-key={{ lookup('ansible.builtin.env', 'TS_AUTHKEY') }}"
+      when:
+        - (ts.stdout | from_json).BackendState != 'Running'
+        - lookup('ansible.builtin.env', 'TS_AUTHKEY') | length > 0
+      no_log: true
+
+    - name: Manual login needed
+      ansible.builtin.debug:
+        msg: "Run: ssh -J root@{{ hostvars['pve'].ansible_host }} root@{{ ansible_host }} {{ tailscale_up }}"
+      when:
+        - (ts.stdout | from_json).BackendState != 'Running'
+        - lookup('ansible.builtin.env', 'TS_AUTHKEY') | length == 0
