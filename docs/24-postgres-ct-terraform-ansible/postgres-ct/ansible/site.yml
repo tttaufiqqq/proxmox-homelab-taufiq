@@ -1,0 +1,223 @@
+# Host-side steps that the Terraform API token is not allowed to do.
+- name: Prepare the container from the Proxmox host
+  hosts: proxmox
+  gather_facts: false
+  vars:
+    ct: "{{ hostvars['postgres'].ct_id }}"
+    pubkey: "{{ lookup('ansible.builtin.file', ssh_public_key) }}"
+  tasks:
+    - name: Pass /dev/net/tun into the container (reboots it only when added)
+      ansible.builtin.shell: |
+        set -e
+        if pct config {{ ct }} | grep -q '/dev/net/tun'; then exit 0; fi
+        pct set {{ ct }} --dev0 /dev/net/tun
+        pct reboot {{ ct }}
+        echo changed
+      register: tun
+      changed_when: "'changed' in tun.stdout"
+
+    - name: Authorize the Ansible SSH key in the container
+      ansible.builtin.shell: |
+        set -e
+        pct exec {{ ct }} -- sh -c '
+          mkdir -p -m 700 /root/.ssh
+          grep -qxF "{{ pubkey }}" /root/.ssh/authorized_keys 2>/dev/null && exit 0
+          echo "{{ pubkey }}" >> /root/.ssh/authorized_keys
+          chmod 600 /root/.ssh/authorized_keys
+          echo changed'
+      register: key
+      changed_when: "'changed' in key.stdout"
+      retries: 10
+      delay: 3
+      until: key.rc == 0
+
+- name: Configure PostgreSQL
+  hosts: database
+  gather_facts: false
+  environment:
+    LC_ALL: C.UTF-8
+  vars:
+    conf_dir: /etc/postgresql/{{ postgres_version }}/main
+    db_passwords:
+      dba: "{{ lookup('ansible.builtin.password', playbook_dir + '/../secrets/dba', chars=['hexdigits'], length=32) }}"
+      dev: "{{ lookup('ansible.builtin.password', playbook_dir + '/../secrets/dev', chars=['hexdigits'], length=32) }}"
+      app: "{{ lookup('ansible.builtin.password', playbook_dir + '/../secrets/app', chars=['hexdigits'], length=32) }}"
+  handlers:
+    - name: Restart postgresql
+      ansible.builtin.systemd_service:
+        name: postgresql@{{ postgres_version }}-main
+        state: restarted
+    - name: Reload postgresql
+      ansible.builtin.systemd_service:
+        name: postgresql@{{ postgres_version }}-main
+        state: reloaded
+
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+
+    - name: Base packages
+      ansible.builtin.apt:
+        name: [locales, tzdata, acl, curl, ca-certificates, cron, postgresql-common, python3-psycopg2]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Timezone
+      community.general.timezone:
+        name: Asia/Kuala_Lumpur
+
+    # must happen before the cluster is created, or it comes up as SQL_ASCII
+    - name: Generate UTF-8 locale
+      community.general.locale_gen:
+        name: en_US.UTF-8
+
+    - name: Set default locale
+      ansible.builtin.copy:
+        dest: /etc/default/locale
+        content: "LANG=en_US.UTF-8\n"
+        mode: "0644"
+
+    - name: Add the official PostgreSQL repository
+      ansible.builtin.command: /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+      args:
+        creates: /etc/apt/sources.list.d/pgdg.sources
+
+    - name: Install PostgreSQL
+      ansible.builtin.apt:
+        name: postgresql-{{ postgres_version }}
+        update_cache: true
+      environment:
+        LANG: en_US.UTF-8
+        LC_ALL: en_US.UTF-8
+
+    - name: Server settings
+      ansible.builtin.copy:
+        src: files/10-custom.conf
+        dest: "{{ conf_dir }}/conf.d/10-custom.conf"
+        mode: "0644"
+      notify: Restart postgresql
+
+    - name: Access rules
+      ansible.builtin.template:
+        src: templates/pg_hba.conf.j2
+        dest: "{{ conf_dir }}/pg_hba.conf"
+        owner: postgres
+        group: postgres
+        mode: "0640"
+      notify: Reload postgresql
+
+    - name: Apply config before creating objects
+      ansible.builtin.meta: flush_handlers
+
+    - name: Database objects
+      become: true
+      become_user: postgres
+      block:
+        - name: Roles
+          community.postgresql.postgresql_user:
+            name: "{{ item.name }}"
+            password: "{{ db_passwords[item.name] }}"
+            role_attr_flags: "{{ item.flags }}"
+          loop:
+            - { name: dba, flags: "LOGIN,SUPERUSER" }
+            - { name: dev, flags: "LOGIN,CREATEDB" }
+            - { name: app, flags: "LOGIN" }
+          no_log: true
+
+        - name: Application database
+          community.postgresql.postgresql_db:
+            name: appdb
+            owner: dev
+
+        - name: Query statistics extension
+          community.postgresql.postgresql_ext:
+            name: pg_stat_statements
+            login_db: appdb
+
+        # GRANT is safe to repeat, so these always report "ok"
+        - name: Privileges
+          community.postgresql.postgresql_query:
+            login_db: appdb
+            query:
+              - REVOKE ALL ON DATABASE appdb FROM PUBLIC
+              - GRANT CONNECT ON DATABASE appdb TO app
+              - REVOKE CONNECT ON DATABASE postgres FROM PUBLIC
+              - GRANT CONNECT ON DATABASE postgres TO dev
+              - GRANT USAGE ON SCHEMA public TO app
+              - ALTER DEFAULT PRIVILEGES FOR ROLE dev GRANT USAGE ON SCHEMAS TO app
+              - ALTER DEFAULT PRIVILEGES FOR ROLE dev GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app
+              - ALTER DEFAULT PRIVILEGES FOR ROLE dev GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO app
+          changed_when: false
+
+    - name: Backup directory
+      ansible.builtin.file:
+        path: /var/backups/postgresql
+        state: directory
+        owner: postgres
+        group: postgres
+        mode: "0700"
+
+    - name: Backup script
+      ansible.builtin.copy:
+        src: files/pg-backup
+        dest: /usr/local/bin/pg-backup
+        mode: "0755"
+
+    - name: Nightly backup
+      ansible.builtin.copy:
+        dest: /etc/cron.d/pg-backup
+        content: "30 2 * * * postgres /usr/local/bin/pg-backup\n"
+        mode: "0644"
+
+- name: Join the tailnet
+  hosts: database
+  gather_facts: false
+  tasks:
+    - name: Tailscale
+      when: tailscale_enabled | bool
+      block:
+        - name: Repository key and list
+          ansible.builtin.get_url:
+            url: "https://pkgs.tailscale.com/stable/ubuntu/noble.{{ item.src }}"
+            dest: "{{ item.dest }}"
+            mode: "0644"
+          loop:
+            - { src: noarmor.gpg, dest: /usr/share/keyrings/tailscale-archive-keyring.gpg }
+            - { src: tailscale-keyring.list, dest: /etc/apt/sources.list.d/tailscale.list }
+          register: repo
+
+        - name: Install
+          ansible.builtin.apt:
+            name: tailscale
+            update_cache: "{{ repo is changed }}"
+
+        - name: Service
+          ansible.builtin.systemd_service:
+            name: tailscaled
+            enabled: true
+            state: started
+
+        - name: Check login state
+          ansible.builtin.command: tailscale status --json
+          register: ts
+          changed_when: false
+
+        # With TS_AUTHKEY set this is unattended; without it you get the manual command.
+        - name: Log in with an auth key
+          ansible.builtin.command: >
+            tailscale up --accept-dns=false --hostname={{ tailscale_hostname }}
+            --auth-key={{ lookup('ansible.builtin.env', 'TS_AUTHKEY') }}
+          when:
+            - (ts.stdout | from_json).BackendState != 'Running'
+            - lookup('ansible.builtin.env', 'TS_AUTHKEY') | length > 0
+          no_log: true
+
+        - name: Manual login needed
+          ansible.builtin.debug:
+            msg: >
+              Run: ssh -J root@{{ hostvars['pve'].ansible_host }} root@{{ ansible_host }}
+              tailscale up --accept-dns=false --hostname={{ tailscale_hostname }}
+          when:
+            - (ts.stdout | from_json).BackendState != 'Running'
+            - lookup('ansible.builtin.env', 'TS_AUTHKEY') | length == 0
