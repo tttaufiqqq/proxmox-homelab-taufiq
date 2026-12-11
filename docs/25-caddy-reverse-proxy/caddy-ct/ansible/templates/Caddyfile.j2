@@ -12,7 +12,7 @@
 	handle @hello {
 		respond "Hello from Caddy"
 	}
-{% for site in sites %}
+{% for site in apps | selectattr('upstream', 'defined') %}
 
 	@{{ site.name }} host {{ site.name }}.{{ domain }}
 	handle @{{ site.name }} {

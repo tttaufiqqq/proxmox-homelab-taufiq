@@ -14,6 +14,17 @@
       register: tun
       changed_when: "'changed' in tun.stdout"
 
+    - name: Allow Docker in the Homepage container (reboots it only when changed)
+      ansible.builtin.shell: |
+        set -e
+        ct={{ hostvars['homepage'].ct_id }}
+        if pct config $ct | grep -q 'keyctl=1'; then exit 0; fi
+        pct set $ct --features nesting=1,keyctl=1
+        pct reboot $ct
+        echo changed
+      register: keyctl
+      changed_when: "'changed' in keyctl.stdout"
+
 - name: Caddy and Tailscale
   hosts: proxy
   gather_facts: false
@@ -166,3 +177,57 @@
       when:
         - (ts.stdout | from_json).BackendState != 'Running'
         - lookup('ansible.builtin.env', 'TS_AUTHKEY') | length == 0
+
+- name: Homepage dashboard
+  hosts: dashboard
+  gather_facts: false
+  environment:
+    LC_ALL: C.UTF-8
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+
+    - name: Docker
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2, tzdata]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Timezone
+      community.general.timezone:
+        name: Asia/Kuala_Lumpur
+
+    - name: Config directory
+      ansible.builtin.file:
+        path: /opt/homepage/config
+        state: directory
+        mode: "0755"
+
+    - name: Compose file
+      ansible.builtin.template:
+        src: templates/homepage/compose.yaml.j2
+        dest: /opt/homepage/compose.yaml
+        mode: "0644"
+
+    - name: Dashboard config (Homepage picks up changes on page reload)
+      ansible.builtin.template:
+        src: "templates/homepage/{{ item }}.j2"
+        dest: "/opt/homepage/config/{{ item }}"
+        mode: "0644"
+      loop: [services.yaml, settings.yaml, widgets.yaml, bookmarks.yaml]
+
+    - name: Start Homepage
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: /opt/homepage
+      register: up
+      changed_when: "'Started' in up.stderr or 'Created' in up.stderr"
+
+    - name: Wait until it answers
+      ansible.builtin.uri:
+        url: http://localhost:3000/
+      register: page
+      until: page.status == 200
+      retries: 30
+      delay: 5

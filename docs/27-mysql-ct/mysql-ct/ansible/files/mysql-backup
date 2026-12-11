@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd /
+dir=/var/backups/mysql
+out="$dir/all-$(date +%F).sql.gz"
+mysqldump --all-databases --single-transaction --routines --triggers --events | gzip > "$out.tmp"
+mv "$out.tmp" "$out"
+find "$dir" -name 'all-*.sql.gz' -mtime +6 -delete

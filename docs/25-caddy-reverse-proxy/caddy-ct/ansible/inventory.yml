@@ -12,10 +12,12 @@ all:
           ansible_user: root
           ansible_ssh_common_args: -o ProxyJump=root@100.97.8.93
           ct_id: 101
+    dashboard:
+      hosts:
+        homepage:
+          ansible_host: 192.168.0.52
+          ansible_user: root
+          ansible_ssh_common_args: -o ProxyJump=root@100.97.8.93
+          ct_id: 102
   vars:
     domain: lab.tttaufiqqq.com
-    # one entry per app: <name>.<domain> goes to <upstream>
-    sites:
-      - name: pve
-        upstream: https://192.168.0.10:8006
-        self_signed: true

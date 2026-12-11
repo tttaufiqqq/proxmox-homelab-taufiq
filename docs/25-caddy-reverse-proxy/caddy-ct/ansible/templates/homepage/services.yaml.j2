@@ -1,0 +1,18 @@
+# Managed by Ansible, generated from apps/
+{% set tiles = apps | rejectattr('tile', 'defined') | list %}
+{% for group in tiles | map(attribute='group') | unique %}
+- {{ group }}:
+{% for app in tiles if app.group == group %}
+    - {{ app.title }}:
+        description: {{ app.description | default('') | to_json }}
+{% if app.icon is defined %}
+        icon: {{ app.icon }}
+{% endif %}
+{% if app.upstream is defined or app.link | default(false) %}
+        href: https://{{ app.name }}.{{ domain }}
+{% endif %}
+{% if app.ping is defined %}
+        ping: {{ app.ping }}
+{% endif %}
+{% endfor %}
+{% endfor %}

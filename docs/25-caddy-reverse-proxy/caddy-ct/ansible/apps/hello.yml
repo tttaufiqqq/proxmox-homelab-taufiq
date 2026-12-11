@@ -1,0 +1,6 @@
+name: hello
+title: Hello
+group: Infrastructure
+description: Caddy test page
+icon: caddy.png
+link: true

@@ -1,0 +1,5 @@
+name: home
+title: Home
+group: Infrastructure
+upstream: http://192.168.0.52:3000
+tile: false

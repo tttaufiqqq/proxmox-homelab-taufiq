@@ -1,0 +1,17 @@
+all:
+  children:
+    proxmox:
+      hosts:
+        pve:
+          ansible_host: 100.97.8.93
+          ansible_user: root
+    database:
+      hosts:
+        mysql:
+          ansible_host: 192.168.0.53
+          ansible_user: root
+          ansible_ssh_common_args: -o ProxyJump=root@100.97.8.93
+          ct_id: 103
+  vars:
+    # where the dashboard project lives
+    frontdoor_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/homelab-caddy/ansible"

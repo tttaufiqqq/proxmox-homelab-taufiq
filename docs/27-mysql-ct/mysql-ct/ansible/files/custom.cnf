@@ -1,0 +1,8 @@
+[mysqld]
+bind-address            = 0.0.0.0
+mysqlx                  = OFF
+# sized for a 2 GB container
+innodb_buffer_pool_size = 512M
+# dev visibility
+slow_query_log          = ON
+long_query_time         = 0.5
