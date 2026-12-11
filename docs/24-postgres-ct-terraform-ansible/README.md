@@ -174,7 +174,7 @@ cp /root/interfaces.bak-2026-12-11 /etc/network/interfaces && ifreload -a
 
 ## 7. Infrastructure as code
 
-- Code in this repo: [`infrastructure/postgres-ct/`](../../infrastructure/postgres-ct/)
+- Code in this repo: [`postgres-ct/`](postgres-ct/)
 - Working copy in WSL, which holds `.env`, `secrets/` and the state file: `~/homelab-postgres`
 
 ```

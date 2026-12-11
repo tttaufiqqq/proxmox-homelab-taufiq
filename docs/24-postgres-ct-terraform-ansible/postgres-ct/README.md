@@ -3,7 +3,7 @@
 PostgreSQL LXC on Proxmox. Terraform owns the container, Ansible owns what is inside it.
 Run from WSL.
 
-The full write-up is [doc 24](../../docs/24-postgres-ct-terraform-ansible/README.md).
+The full write-up is [doc 24](../README.md).
 
 ## Apply
 
