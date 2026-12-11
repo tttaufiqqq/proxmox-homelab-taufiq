@@ -3,8 +3,6 @@
 Caddy reverse proxy in an LXC container, reached over Tailscale.
 Terraform owns the container, Ansible owns what is inside it. Run from WSL.
 
-The full write-up is [doc 25](../README.md).
-
 ## Apply
 
     set -a; . ~/homelab-postgres/.env; set +a      # Proxmox API token
@@ -14,7 +12,8 @@ The full write-up is [doc 25](../README.md).
 
 ## Add an app
 
-Add an entry under `sites` in `ansible/inventory.yml`, then run the playbook.
+Add a file in `ansible/apps/` (see the existing ones), then run the playbook.
+Caddy routes to it and Homepage (https://home.lab.tttaufiqqq.com, CT 102) lists it.
 
 ## Trusted HTTPS
 

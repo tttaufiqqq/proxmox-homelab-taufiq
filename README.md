@@ -127,6 +127,8 @@ timeline, so each gets a full doc regardless of how smoothly it went.
 | 23 | [`docs/22-homelab-backups/README.md`](docs/22-homelab-backups/README.md) | Weekly backups for every VM/CT on the host, `vzdump` → `rclone` → Google Drive, since PBS's chunk-based datastore doesn't work well over Drive but plain `vzdump` archives do; found and fixed along the way: the real `--script` flag name, vzdump hookscripts running with a stripped `PATH`/`HOME` and no custom env vars at all, and a `set -e` bug that reported a fully successful upload as a job failure |
 | 24 | [`docs/24-postgres-ct-terraform-ansible/README.md`](docs/24-postgres-ct-terraform-ansible/README.md) | First build after starting the homelab again from scratch: a PostgreSQL 18 container with separate admin, developer and application users, reachable over Tailscale, managed by Terraform (container) and Ansible (everything inside it) |
 | 25 | [`docs/25-caddy-reverse-proxy/README.md`](docs/25-caddy-reverse-proxy/README.md) | A Caddy reverse proxy in a container, reached over Tailscale, with a Let's Encrypt wildcard certificate through Cloudflare DNS, managed by Terraform and Ansible |
+| 26 | [`docs/26-homepage-dashboard/README.md`](docs/26-homepage-dashboard/README.md) | A Homepage dashboard behind Caddy, where one file per app drives both the route and the tile |
+| 27 | [`docs/27-mysql-ct/README.md`](docs/27-mysql-ct/README.md) | A MySQL 8.4 container built like the PostgreSQL one, which adds itself to the dashboard when deployed |
 
 ---
 

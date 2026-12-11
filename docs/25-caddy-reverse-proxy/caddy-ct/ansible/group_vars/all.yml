@@ -1,0 +1,2 @@
+# every file in apps/ is one app: Caddy routes to it and Homepage lists it
+apps: "{{ query('ansible.builtin.file', *(query('ansible.builtin.fileglob', playbook_dir ~ '/apps/*.yml') | sort)) | map('from_yaml') | list }}"

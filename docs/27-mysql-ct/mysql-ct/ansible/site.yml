@@ -1,0 +1,208 @@
+- name: Prepare the container from the Proxmox host
+  hosts: proxmox
+  gather_facts: false
+  vars:
+    ct: "{{ hostvars['mysql'].ct_id }}"
+  tasks:
+    - name: Pass /dev/net/tun into the container (reboots it only when added)
+      ansible.builtin.shell: |
+        set -e
+        if pct config {{ ct }} | grep -q '/dev/net/tun'; then exit 0; fi
+        pct set {{ ct }} --dev0 /dev/net/tun
+        pct reboot {{ ct }}
+        echo changed
+      register: tun
+      changed_when: "'changed' in tun.stdout"
+
+- name: MySQL and Tailscale
+  hosts: database
+  gather_facts: false
+  environment:
+    LC_ALL: C.UTF-8
+  vars:
+    socket: /var/run/mysqld/mysqld.sock
+    # root stays local (socket login); these three never include it
+    db_hosts: [localhost, 192.168.0.0/24, 100.64.0.0/10]
+    db_users:
+      - { name: dba, priv: { "*.*": "ALL,GRANT" } }
+      - { name: dev, priv: { "appdb.*": "ALL", 'appdb\_%.*': "ALL" } }
+      - { name: app, priv: { "appdb.*": "SELECT,INSERT,UPDATE,DELETE" } }
+    db_passwords:
+      dba: "{{ lookup('ansible.builtin.password', playbook_dir + '/../secrets/dba', chars=['hexdigits'], length=32) }}"
+      dev: "{{ lookup('ansible.builtin.password', playbook_dir + '/../secrets/dev', chars=['hexdigits'], length=32) }}"
+      app: "{{ lookup('ansible.builtin.password', playbook_dir + '/../secrets/app', chars=['hexdigits'], length=32) }}"
+    tailscale_up: tailscale up --accept-dns=false --hostname=mysql
+  handlers:
+    - name: Restart mysql
+      ansible.builtin.systemd_service:
+        name: mysql
+        state: restarted
+
+  tasks:
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+
+    - name: Base packages
+      ansible.builtin.apt:
+        name: [curl, ca-certificates, tzdata, cron, python3-pymysql]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Timezone
+      community.general.timezone:
+        name: Asia/Kuala_Lumpur
+
+    - name: MySQL repository key
+      ansible.builtin.get_url:
+        url: https://repo.mysql.com/RPM-GPG-KEY-mysql-2025
+        dest: /usr/share/keyrings/mysql.asc
+        mode: "0644"
+
+    - name: MySQL repository (8.4 LTS)
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/mysql.list
+        content: "deb [signed-by=/usr/share/keyrings/mysql.asc] http://repo.mysql.com/apt/ubuntu noble mysql-8.4-lts\n"
+        mode: "0644"
+      register: repo
+
+    - name: Install MySQL
+      ansible.builtin.apt:
+        name: mysql-server
+        update_cache: "{{ repo is changed }}"
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+
+    - name: Server settings
+      ansible.builtin.copy:
+        src: files/custom.cnf
+        dest: /etc/mysql/mysql.conf.d/zz-custom.cnf
+        mode: "0644"
+      notify: Restart mysql
+
+    - name: Apply config before creating objects
+      ansible.builtin.meta: flush_handlers
+
+    - name: Application database
+      community.mysql.mysql_db:
+        name: appdb
+        encoding: utf8mb4
+        login_unix_socket: "{{ socket }}"
+
+    # MySQL 8.4 no longer loads mysql_native_password, which mysql_user's `password` uses.
+    # Create missing accounts with the server default (caching_sha2_password) instead.
+    - name: Existing accounts
+      community.mysql.mysql_query:
+        query: SELECT CONCAT(user, '@', host) AS account FROM mysql.user
+        login_unix_socket: "{{ socket }}"
+      register: accounts
+
+    - name: Create users
+      community.mysql.mysql_query:
+        query: CREATE USER %s@%s IDENTIFIED BY %s
+        positional_args: ["{{ item.0.name }}", "{{ item.1 }}", "{{ db_passwords[item.0.name] }}"]
+        login_unix_socket: "{{ socket }}"
+      loop: "{{ db_users | product(db_hosts) | list }}"
+      when: (item.0.name ~ '@' ~ item.1) not in (accounts.query_result[0] | map(attribute='account'))
+      no_log: true
+
+    - name: Privileges
+      community.mysql.mysql_user:
+        name: "{{ item.0.name }}"
+        host: "{{ item.1 }}"
+        priv: "{{ item.0.priv }}"
+        column_case_sensitive: true
+        login_unix_socket: "{{ socket }}"
+      loop: "{{ db_users | product(db_hosts) | list }}"
+      loop_control:
+        label: "{{ item.0.name }}@{{ item.1 }}"
+
+    - name: Backup directory
+      ansible.builtin.file:
+        path: /var/backups/mysql
+        state: directory
+        mode: "0700"
+
+    - name: Backup script
+      ansible.builtin.copy:
+        src: files/mysql-backup
+        dest: /usr/local/bin/mysql-backup
+        mode: "0755"
+
+    - name: Nightly backup
+      ansible.builtin.copy:
+        dest: /etc/cron.d/mysql-backup
+        content: "30 2 * * * root /usr/local/bin/mysql-backup\n"
+        mode: "0644"
+
+    - name: Tailscale repository
+      ansible.builtin.get_url:
+        url: "https://pkgs.tailscale.com/stable/ubuntu/noble.{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: noarmor.gpg, dest: /usr/share/keyrings/tailscale-archive-keyring.gpg }
+        - { src: tailscale-keyring.list, dest: /etc/apt/sources.list.d/tailscale.list }
+      register: ts_repo
+
+    - name: Install Tailscale
+      ansible.builtin.apt:
+        name: tailscale
+        update_cache: "{{ ts_repo is changed }}"
+
+    - name: Tailscale service
+      ansible.builtin.systemd_service:
+        name: tailscaled
+        enabled: true
+        state: started
+
+    - name: Check login state
+      ansible.builtin.command: tailscale status --json
+      register: ts
+      changed_when: false
+
+    - name: Log in with an auth key
+      ansible.builtin.command: "{{ tailscale_up }} --auth-key={{ lookup('ansible.builtin.env', 'TS_AUTHKEY') }}"
+      when:
+        - (ts.stdout | from_json).BackendState != 'Running'
+        - lookup('ansible.builtin.env', 'TS_AUTHKEY') | length > 0
+      no_log: true
+
+    - name: Manual login needed
+      ansible.builtin.debug:
+        msg: "Run: ssh -J root@{{ hostvars['pve'].ansible_host }} root@{{ ansible_host }} {{ tailscale_up }}"
+      when:
+        - (ts.stdout | from_json).BackendState != 'Running'
+        - lookup('ansible.builtin.env', 'TS_AUTHKEY') | length == 0
+
+# Registers this server with the dashboard, so it is listed without any manual step.
+- name: Add MySQL to Homepage
+  hosts: database
+  gather_facts: false
+  tasks:
+    - name: Tailscale address, if logged in
+      ansible.builtin.command: tailscale ip -4
+      register: tsip
+      changed_when: false
+      failed_when: false
+
+    - name: Write the app file
+      ansible.builtin.copy:
+        dest: "{{ frontdoor_dir }}/apps/mysql.yml"
+        content: |
+          name: mysql
+          title: MySQL
+          group: Databases
+          description: {{ (tsip.stdout_lines | first) if tsip.rc == 0 else ansible_host }}:3306
+          icon: mysql.png
+          ping: {{ ansible_host }}
+        mode: "0644"
+      delegate_to: localhost
+      register: appfile
+
+    - name: Update the dashboard
+      ansible.builtin.command: ansible-playbook site.yml
+      args:
+        chdir: "{{ frontdoor_dir }}"
+      delegate_to: localhost
+      changed_when: appfile is changed

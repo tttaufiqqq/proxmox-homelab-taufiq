@@ -1,0 +1,6 @@
+name: postgres
+title: PostgreSQL
+group: Databases
+description: 100.77.64.101:5432
+icon: postgres.png
+ping: 192.168.0.50

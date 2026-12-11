@@ -14,6 +14,7 @@
 - Tailscale inside that container, so only my tailnet can reach it from outside the LAN.
 - A wildcard DNS record and a Let's Encrypt wildcard certificate for `*.lab.tttaufiqqq.com`.
 - Terraform for the container and Ansible for everything inside it, in [`caddy-ct/`](caddy-ct/).
+- The same code now also builds the [Homepage dashboard](../26-homepage-dashboard/README.md).
 
 ```
 Laptop
@@ -100,17 +101,18 @@ cd ansible && ansible-playbook site.yml
 
 ## Adding an app
 
-Add an entry to `sites` in `ansible/inventory.yml`, then run the playbook:
+Add a file in `ansible/apps/`, then run the playbook:
 
 ```yaml
-sites:
-  - name: myapp
-    upstream: http://192.168.0.60:3000
+name: myapp
+title: My App
+group: Projects
+upstream: http://192.168.0.60:3000
 ```
 
-- `myapp.lab.tttaufiqqq.com` then works with the same certificate.
+- `myapp.lab.tttaufiqqq.com` then works with the same certificate, and the app is listed on the [dashboard](../26-homepage-dashboard/README.md).
 - Add `self_signed: true` if the app uses its own HTTPS certificate, as Proxmox does.
-- PostgreSQL does not go through Caddy. Connect to it directly.
+- PostgreSQL and MySQL do not go through Caddy. Connect to them directly.
 
 ## Who can reach it
 
