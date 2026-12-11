@@ -174,11 +174,11 @@ cp /root/interfaces.bak-2026-12-11 /etc/network/interfaces && ifreload -a
 
 ## 7. Infrastructure as code
 
-- Location in WSL: `~/homelab-postgres`
-- The code is not part of this repo yet.
+- Code in this repo: [`infrastructure/postgres-ct/`](../../infrastructure/postgres-ct/)
+- Working copy in WSL, which holds `.env`, `secrets/` and the state file: `~/homelab-postgres`
 
 ```
-homelab-postgres/
+postgres-ct/
 ├── README.md
 ├── .env                  Proxmox API token (not in git)
 ├── secrets/              database passwords (not in git)
@@ -234,8 +234,9 @@ cd ansible && ansible-playbook site.yml
 1. Make sure the Ubuntu template exists on Proxmox:
    `pveam download local ubuntu-24.04-standard_24.04-2_amd64.tar.zst`
 2. Create a Tailscale auth key and export it as `TS_AUTHKEY`.
-3. Run the commands in section 7.3.
-4. Restore the data from a backup.
+3. If it replaces an old container, run `ssh-keygen -R 192.168.0.50` to forget the old SSH key.
+4. Run the commands in section 7.3.
+5. Restore the data from a backup.
 
 - A rebuilt container may get a different Tailscale IP.
 
@@ -266,5 +267,4 @@ cd ansible && ansible-playbook site.yml
 - [ ] Reserve or exclude `192.168.0.50` in the router's DHCP settings.
 - [ ] Copy database backups to another machine, and test a restore.
 - [ ] Back up `secrets/`, `.env` and `terraform/terraform.tfstate`.
-- [ ] Commit the code to git (`git init` is done, nothing committed).
 - [ ] Remove `/root/pg-credentials.txt` on CT 100. It is an old copy of the passwords that the code does not update.

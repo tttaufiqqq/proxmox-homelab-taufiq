@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd /
+dir=/var/backups/postgresql
+out="$dir/all-$(date +%F).sql.gz"
+pg_dumpall | gzip > "$out.tmp"
+mv "$out.tmp" "$out"
+find "$dir" -name 'all-*.sql.gz' -mtime +6 -delete
